@@ -33,6 +33,8 @@ except ImportError:  # pragma: no cover
     WeightedRandomSampler = None
 
 SAMPLE_RATE = 16_000
+# In-the-Wild kimlikleri sayı ("0", "1", ...) — pandas bunları int okumasın
+ID_DTYPES = {"utt_id": str, "speaker": str}
 MAX_LEN = 64_000  # 4 saniye
 
 
@@ -89,7 +91,8 @@ def read_index(
     utt_ids: kimlik listesi ya da her satırda bir utt_id olan txt dosyası
              (örn. K2'nin 10k'lık bozulma alt kümesi).
     """
-    df = index.copy() if isinstance(index, pd.DataFrame) else pd.read_csv(index)
+    df = index.copy() if isinstance(index, pd.DataFrame) else pd.read_csv(index, dtype=ID_DTYPES)
+    df["utt_id"] = df["utt_id"].astype(str)
     if splits is not None:
         splits = [splits] if isinstance(splits, str) else list(splits)
         df = df[df["split"].isin(splits)]
@@ -206,7 +209,7 @@ class CachedFeatureDataset(Dataset):
             raise ImportError("CachedFeatureDataset için torch gerekli")
         cache_dir = Path(cache_dir)
         self.feats = np.load(cache_dir / f"{split}_{name}.npy", mmap_mode="r")
-        idx = pd.read_csv(cache_dir / f"{split}_index.csv")
+        idx = pd.read_csv(cache_dir / f"{split}_index.csv", dtype=ID_DTYPES)
         if len(idx) != len(self.feats):
             raise ValueError(f"İndeks ({len(idx)}) ile öznitelik sayısı ({len(self.feats)}) uyuşmuyor")
         idx["_row"] = np.arange(len(idx))
