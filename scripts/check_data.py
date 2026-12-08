@@ -24,7 +24,7 @@ def main():
     ap.add_argument("--n-probe", type=int, default=300, help="split başına süre ölçülecek dosya")
     args = ap.parse_args()
 
-    df = pd.read_csv(args.index)
+    df = pd.read_csv(args.index, dtype={"utt_id": str, "speaker": str})
     print("=== Kayıt sayıları ===")
     print(summarize(df))
 
