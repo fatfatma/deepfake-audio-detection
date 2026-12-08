@@ -1,0 +1,48 @@
+# --- Veri ve büyük dosyalar (ASLA repoya girmez) ---
+/data/
+/cache/
+checkpoints/
+*.wav
+*.flac
+*.mp3
+*.opus
+*.ogg
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.h5
+*.zip
+*.tar
+*.tar.gz
+
+# protocols.csv makine-özel tam yollar içerir; herkes kendi ortamında üretir
+/data_index/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Gizli bilgiler ---
+.env
+*.token
+kaggle.json
+
+# results/ klasöründe SADECE csv ve png tutulur
+results/**/*
+!results/**/
+!results/**/*.csv
+!results/**/*.png
+!results/.gitkeep

@@ -1,0 +1,34 @@
+# Ortak config şablonu. Her deney bu dosyayı kopyalayıp kendi adıyla kaydeder
+# (örn. cnn.yaml, cnn_aug.yaml, w2v.yaml). Kod içine sabit değer gömmeyin.
+
+exp_id: base            # sonuç CSV'sinde görünecek benzersiz ad
+seed: 42
+
+data:
+  index: data_index/protocols.csv
+  train_split: train
+  dev_split: dev
+  max_len: 64000        # 4 sn @ 16 kHz
+  sample_rate: 16000
+  balanced_sampler: false   # true ise sampler, false ise ağırlıklı loss
+  cache_dir: null       # önbellek kullanılacaksa, örn. /kaggle/input/<logmel-dataset>
+
+model:
+  name: resnet18        # resnet18 | w2v_head
+  pretrained: true
+
+train:
+  epochs: 20
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler: cosine
+  early_stop_patience: 3
+  num_workers: 4
+
+augment:
+  enabled: false        # K2'nin augmentation'ı
+
+output:
+  checkpoint_dir: checkpoints/
+  results_csv: results/results.csv
