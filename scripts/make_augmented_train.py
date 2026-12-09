@@ -55,7 +55,7 @@ def main():
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
 
-    df = pd.read_csv(args.index)
+    df = pd.read_csv(args.index, dtype={"utt_id": str})
     df = df[df["split"] == "train"].sort_values("utt_id")
     if args.limit:
         df = df.head(args.limit)

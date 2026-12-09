@@ -5,8 +5,7 @@ Tüm fonksiyonlar aynı sözleşmeyi izler:
     girdi : float32 mono dalga formu, 16 kHz, genlik ~[-1, 1]
     çıktı : float32 mono dalga formu, 16 kHz, girdiyle AYNI uzunlukta
 
-Codec'ler gecikme/dolgu yüzünden birkaç yüz örnek uzunluk değiştirebilir;
-`_match_length` bunu sona sıfır ekleyerek / keserek düzeltir.
+MP3'ün sabit gecikmesi (MP3_DELAY) atılır; `_match_length` uzunluğu sona sıfır ekleyerek / keserek eşitler.
 
 Koşullar (proje planı):
     mp3_16, mp3_32  -> libmp3lame, 16 / 32 kbps
@@ -26,6 +25,13 @@ import subprocess
 import numpy as np
 
 SR = 16_000
+
+# MP3 gecikmesi: LAME encoder gecikmesi (576) + decoder gecikmesi (529) = 1105 örnek (~69 ms).
+# Normalde ffmpeg bunu dosyadaki Xing/LAME başlığından okuyup atar; pipe'ta başlık yazılamadığı
+# için çıktının başına sessizlik eklenir. ASVspoof'ta baştaki sessizlik süresi bilinen bir
+# kısayol (shortcut) olduğundan, codec etkisini sessizlik etkisiyle karıştırmamak için atılır.
+# (Opus'ta ffmpeg pre-skip'i kendisi uygular, GSM'de gecikme yok: ölçüm ±14 örnek içinde.)
+MP3_DELAY = 1105
 
 
 # --------------------------------------------------------------------------- #
@@ -72,6 +78,7 @@ def _roundtrip(
     enc_args: list[str],
     container: str,
     dec_in_args: list[str] | None = None,
+    skip: int = 0,
 ) -> np.ndarray:
     """wave -> ffmpeg ile kodla (bellekte) -> ffmpeg ile çöz -> 16 kHz float32."""
     wave = np.ascontiguousarray(wave, dtype="<f4")
@@ -86,14 +93,14 @@ def _roundtrip(
         blob,
     )
     out = np.frombuffer(raw, dtype="<f4").astype(np.float32)
-    return _match_length(out, len(wave))
+    return _match_length(out[skip:], len(wave))
 
 
 # --------------------------------------------------------------------------- #
 # Codec fonksiyonları
 # --------------------------------------------------------------------------- #
 def mp3(wave: np.ndarray, bitrate_kbps: int = 16) -> np.ndarray:
-    return _roundtrip(wave, ["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k"], "mp3")
+    return _roundtrip(wave, ["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k"], "mp3", skip=MP3_DELAY)
 
 
 def opus(wave: np.ndarray, bitrate_kbps: int = 12) -> np.ndarray:
