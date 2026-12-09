@@ -46,6 +46,22 @@ tests/              python tests/test_data.py
 5. **Log-Mel:** n_fft=512, win=400, hop=160, n_mels=80, log(x+1e-6) → çıktı `[80, 401]`.
 6. **Sonuç CSV'si:** formatı K5 belirler, `src/evaluate.py` içinde tanımlanır.
 
+## Veri setleri (Kaggle)
+
+Notebook'unuza *Add Input* ile ekleyin. Private olanlar için erişim isteyin.
+
+| Dataset | İçerik | Kim |
+|---|---|---|
+| [ASVspoof 2019](https://www.kaggle.com/datasets/awsaf49/asvpoof-2019-dataset) | Ham veri (LA kullanılıyor) | — |
+| [In The Wild](https://www.kaggle.com/datasets/abdallamohamed312/in-the-wild-audio-deepfake) | Gerçek dünya test seti | — |
+| [dfad-logmel](<LINK>) | Log-Mel önbelleği, 4 split, [80, 401], float16 | K1 |
+| [ASVspoof 2019 LA Degraded Eval 10k](<LINK>) | 10k eval × 8 bozulma koşulu | K2 |
+| [asvspoof2019-la-train-aug](https://www.kaggle.com/datasets/dilanelifbaboa/asvspoof2019-la-train-aug) | Augmented train (25.380 ses) | K2 |
+
+Yükleme kısayolları:
+- `CachedFeatureDataset("/kaggle/input/.../logmel", split="train")`
+- `degraded_dataset("mp3_16")` / `augmented_train_dataset()` (`src.augment.index`)
+
 ## Kullanım
 
 ```python
