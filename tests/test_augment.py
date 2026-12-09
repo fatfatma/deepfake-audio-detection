@@ -130,6 +130,93 @@ def test_eval_subset_is_balanced_deterministic_and_proportional():
         assert abs(vc[att] - n / 1100 * 400) < 1.0, (att, vc[att])
 
 
+def test_index_helpers_find_root_and_fix_paths():
+    import tempfile
+    from src.augment.index import load_degraded_index, load_train_aug_index
+    with tempfile.TemporaryDirectory() as t:
+        root = Path(t) / "ds" / "sub"
+        for c in ("clean", "gsm"):
+            (root / c).mkdir(parents=True)
+            (root / c / "u1.flac").touch()
+        pd.DataFrame({"utt_id": ["u1", "u1"], "path": ["/baska/makine/x.flac"] * 2, "label": [1, 1],
+                      "relpath": ["clean/u1.flac", "gsm/u1.flac"], "condition": ["clean", "gsm"]}
+                     ).to_csv(root / "degraded_index.csv", index=False)
+        df = load_degraded_index("gsm", root=Path(t))              # kök alt klasörde bile bulunur
+        assert len(df) == 1 and df["path"].iloc[0] == str(root / "gsm" / "u1.flac")
+        assert len(load_degraded_index(root=root)) == 2
+        try:
+            load_degraded_index("yok", root=root)
+            assert False
+        except ValueError as e:
+            assert "mevcut koşullar" in str(e)
+        try:
+            load_train_aug_index(root=root)
+            assert False
+        except FileNotFoundError:
+            pass
+
+
+def _silence_then_burst(sil=8000):
+    rng = np.random.default_rng(0)
+    x = np.zeros(N, dtype=np.float32)
+    seg = np.arange(N - sil) / 16000
+    burst = sum(np.sin(2 * np.pi * f * seg) / k for k, f in enumerate([180, 360, 540, 900, 1500, 2400], 1)) * 0.15
+    x[sil:] = burst * np.minimum(1, seg / 0.02) + 0.01 * rng.standard_normal(len(seg))
+    return x
+
+
+def _onset(y, ref):
+    return int(np.argmax(np.abs(y) > 0.2 * np.abs(ref).max()))
+
+
+def test_codecs_keep_leading_silence_aligned():
+    """Baştaki sessizlik süresi ASVspoof'ta bilinen bir kısayol: codec bunu kaydırmamalı (±10 örnek)."""
+    if not _ffmpeg_ok("libmp3lame", "libopus"):
+        print("  (atlandı: ffmpeg yok)")
+        return
+    x = _silence_then_burst()
+    ref = _onset(x, x)
+    for name, y in [("mp3_16", codec.mp3(x, 16)), ("mp3_32", codec.mp3(x, 32))]:
+        assert abs(_onset(y, x) - ref) <= 10, (name, _onset(y, x), ref)       # MP3: hizalanmış olmalı
+    others = [("opus_12", codec.opus(x, 12))]
+    if _ffmpeg_ok("libgsm"):
+        others.append(("gsm", codec.gsm(x)))
+    for name, y in others:                                                    # sistematik gecikme yok (<2 ms)
+        assert abs(_onset(y, x) - ref) <= 30, (name, _onset(y, x), ref)
+
+
+def test_mp3_delay_constant_matches_measured_lag():
+    """Gürültüde çapraz korelasyon belirsizliksiz: gerçek gecikme MP3_DELAY ile aynı olmalı."""
+    if not _ffmpeg_ok("libmp3lame"):
+        print("  (atlandı: ffmpeg yok)")
+        return
+    from scipy.signal import correlate
+    saved = codec.MP3_DELAY
+    try:
+        codec.MP3_DELAY = 0                                                    # hizalamasız çıktıyı ölç
+        for seed in range(3):
+            x = (0.1 * np.random.default_rng(seed).standard_normal(N)).astype(np.float32)
+            y = codec._roundtrip(x, ["-c:a", "libmp3lame", "-b:a", "32k"], "mp3")
+            c = correlate(y.astype(float), x.astype(float), mode="full", method="fft")
+            assert int(np.argmax(c)) - (N - 1) == saved, seed
+    finally:
+        codec.MP3_DELAY = saved
+
+
+def test_random_augment_workers_get_different_streams():
+    x = _speechlike()
+    aug = RandomAugment(0)
+    outs = {}
+    for wid in (0, 1):
+        RandomAugment._worker_info = staticmethod(lambda wid=wid: (wid, 1234 + wid))
+        a = RandomAugment(0)
+        outs[wid] = [a.apply(x, a._current_rng())[1] for _ in range(12)]
+        again = [a.apply(x, a._current_rng())[1] for _ in range(3)]
+        assert again != outs[wid][:3] or len(set(outs[wid])) > 1      # akış ilerliyor, aynı değeri tekrarlamıyor
+    RandomAugment._worker_info = staticmethod(lambda: None)
+    assert outs[0] != outs[1]                                        # worker'lar farklı bozulma dizisi üretir
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in list(globals().items()):

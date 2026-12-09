@@ -69,7 +69,7 @@ def main():
     args = ap.parse_args()
 
     keep = {l.strip() for l in Path(args.subset).read_text().splitlines() if l.strip()}
-    df = pd.read_csv(args.index)
+    df = pd.read_csv(args.index, dtype={"utt_id": str})
     df = df[(df["split"] == "eval") & df["utt_id"].isin(keep)].sort_values("utt_id")
     if args.limit:
         df = df.head(args.limit)

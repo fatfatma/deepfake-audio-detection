@@ -55,7 +55,7 @@ def main():
     ap.add_argument("--n-spoof", type=int, default=8000)
     args = ap.parse_args()
 
-    sub = make_subset(pd.read_csv(args.index), args.n_bonafide, args.n_spoof, args.seed)
+    sub = make_subset(pd.read_csv(args.index, dtype={"utt_id": str}), args.n_bonafide, args.n_spoof, args.seed)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(sub["utt_id"]) + "\n")

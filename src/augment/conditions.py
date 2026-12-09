@@ -64,7 +64,10 @@ class RandomAugment:
     """
 
     def __init__(self, seed: int = 42, phone_backend: str = "auto"):
+        self._seed = seed
         self._rng = np.random.default_rng(seed)
+        self._wkey = None            # (worker_id, torch_seed) -> o worker için üreteç
+        self._wrng = None
         self._phone = codec.telephone_backend() if phone_backend == "auto" else phone_backend
 
     def apply(self, wave: np.ndarray, rng: Optional[np.random.Generator] = None):
@@ -82,5 +85,29 @@ class RandomAugment:
         snr = float(rng.uniform(*SNR_RANGE_DB))
         return noise.add_noise(wave, snr, nk, rng), f"{nk}@{snr:.1f}dB"
 
+    @staticmethod
+    def _worker_info():
+        """(worker_id, torch_initial_seed) ya da DataLoader worker'ı değilse None."""
+        try:
+            import torch
+            from torch.utils.data import get_worker_info
+        except ImportError:
+            return None
+        info = get_worker_info()
+        return None if info is None else (info.id, torch.initial_seed())
+
+    def _current_rng(self) -> np.random.Generator:
+        """DataLoader(num_workers>1) altında her worker (ve her epoch) kendi üretecini kullanır.
+
+        Ortak self._rng worker'lara kopyalanırsa hepsi AYNI bozulma dizisini üretirdi.
+        """
+        info = self._worker_info()
+        if info is None:
+            return self._rng
+        if info != self._wkey:
+            self._wkey = info
+            self._wrng = np.random.default_rng([self._seed, info[0], info[1] % 2**32])
+        return self._wrng
+
     def __call__(self, wave: np.ndarray) -> np.ndarray:
-        return self.apply(wave)[0]
+        return self.apply(wave, self._current_rng())[0]
