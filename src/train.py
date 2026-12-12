@@ -68,8 +68,11 @@ def compute_eer(labels, scores) -> float:
 # --------------------------------------------------------------------------- #
 def make_dataset(cfg: dict, split: str, train: bool):
     d = cfg["data"]
-    if d.get("cache_dir"):
-        return CachedFeatureDataset(d["cache_dir"], split=split, name=d.get("feature_name", "logmel"))
+    # train_cache_dir verilirse eğitim verisi oradan, dev/eval cache_dir'den okunur
+    # (augmented eğitim: train_aug ayrı bir klasörde, dev temiz kalır). Yoksa davranış eskisi gibi.
+    cache_dir = (d.get("train_cache_dir") if train else None) or d.get("cache_dir")
+    if cache_dir:
+        return CachedFeatureDataset(cache_dir, split=split, name=d.get("feature_name", "logmel"))
     return AudioDataset(d["index"], splits=split, train=train,
                         max_len=d.get("max_len", 64000), sample_rate=d.get("sample_rate", 16000))
 
