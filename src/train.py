@@ -42,9 +42,9 @@ def build_model(cfg: dict) -> nn.Module:
     if name == "resnet18":
         from src.models.resnet import build_resnet18
         return build_resnet18(pretrained=cfg["model"].get("pretrained", True))
-    if name == "w2v_head":
-        from src.models.w2v_head import build_w2v_head  # K4
-        return build_w2v_head(**cfg["model"].get("args", {}))
+    if name == "ssl_head":
+        from src.models.ssl_head import build_ssl_head  # K4
+        return build_ssl_head(**cfg["model"].get("args", {}))
     raise ValueError(f"Bilinmeyen model: {name}")
 
 
@@ -69,7 +69,7 @@ def compute_eer(labels, scores) -> float:
 def make_dataset(cfg: dict, split: str, train: bool):
     d = cfg["data"]
     if d.get("cache_dir"):
-        return CachedFeatureDataset(d["cache_dir"], split=split)
+        return CachedFeatureDataset(d["cache_dir"], split=split, name=d.get("feature_name", "logmel"))
     return AudioDataset(d["index"], splits=split, train=train,
                         max_len=d.get("max_len", 64000), sample_rate=d.get("sample_rate", 16000))
 
