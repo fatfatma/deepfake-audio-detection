@@ -44,8 +44,8 @@ MODELS = {
     "hubert": "facebook/hubert-base-ls960",
     "wavlm": "microsoft/wavlm-base",
 }
-# modelin kendi ön işlemesi: wav2vec2 girdiyi ses başına normalize eder, diğerleri etmez
-NORMALIZE = {"wav2vec2": True, "hubert": False, "wavlm": False}
+# HuggingFace preprocessor_config.json do_normalize degerleri: wav2vec2 ve hubert True, wavlm False (12.12.2026 dogrulandi)
+NORMALIZE = {"wav2vec2": True, "hubert": True, "wavlm": False}
 N_LAYERS, DIM = 13, 768
 PLAIN_SPLITS = ("train", "dev", "eval", "itw")
 
