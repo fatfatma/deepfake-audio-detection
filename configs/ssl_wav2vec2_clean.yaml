@@ -1,0 +1,39 @@
+# wav2vec2 embedding + ssl_head (augmentation yok). K3'un train.py'si ile: python -m src.train --config configs/ssl_wav2vec2_clean.yaml --seed 1   (sonra --seed 2)
+# Once scripts/extract_embeddings.py ile train, dev embedding'leri cikarilmis olmali.
+
+exp_id: wav2vec2_clean         # sonuc CSV'sinde gorunecek benzersiz ad
+seed: 1
+
+data:
+  index: data_index/protocols.csv
+  train_split: train
+  dev_split: dev
+  max_len: 64000
+  sample_rate: 16000
+  balanced_sampler: false   # false: agirlikli loss
+  cache_dir: /kaggle/input/<ssl-embeddings>   # K4'un embedding dataset'i (!ls /kaggle/input ile bakin)
+  feature_name: wav2vec2      # dosyalar: <split>_wav2vec2.npy
+
+model:
+  name: ssl_head
+  args:
+    num_layers: 13
+    dim: 768
+    hidden: 256
+    dropout: 0.3
+
+train:
+  epochs: 30
+  batch_size: 256           # baslik cok kucuk; embedding'ler hazir oldugu icin hizli
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler: cosine
+  early_stop_patience: 3
+  num_workers: 2
+
+augment:
+  enabled: false
+
+output:
+  checkpoint_dir: checkpoints/
+  results_csv: results/results.csv
