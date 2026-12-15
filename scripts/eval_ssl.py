@@ -14,6 +14,9 @@ import numpy as np
 import pandas as pd
 import torch
 
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from src.models.ssl_head import build_ssl_head
 
 
@@ -77,7 +80,9 @@ def main():
     # deg_clean'e göre ΔEER (bozulma kaybı)
     if "deg_clean" in df["set"].values:
         base = df.loc[df["set"] == "deg_clean", "eer_pct"].iloc[0]
-        df["delta_eer"] = df["eer_pct"] - base
+        df["delta_eer"] = float("nan")
+        m = df["set"].str.startswith("deg_")
+        df.loc[m, "delta_eer"] = df.loc[m, "eer_pct"] - base
     if a.out:
         os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
         df.to_csv(a.out, index=False)
