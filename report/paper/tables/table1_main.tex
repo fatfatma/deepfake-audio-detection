@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\caption{EER (\%) on ASVspoof 2019 LA eval and In-the-Wild, mean $\pm$ std over seeds}
+\label{tab:table1_main}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+Model & Training & eval EER (\%) & eval AUC & itw EER (\%) & itw AUC \\
+\midrule
+Wav2Vec 2.0 & Clean & 1.54 $\pm$ 0.02 & 0.9989 $\pm$ 0.0000 & 24.76 $\pm$ 0.02 & 0.8283 $\pm$ 0.0003 \\
+Wav2Vec 2.0 & Aug & 2.49 $\pm$ 0.06 & 0.9970 $\pm$ 0.0000 & 20.45 $\pm$ 0.53 & 0.8798 $\pm$ 0.0031 \\
+HuBERT & Clean & 1.69 $\pm$ 0.08 & 0.9986 $\pm$ 0.0001 & 22.84 $\pm$ 0.10 & 0.8572 $\pm$ 0.0028 \\
+HuBERT & Aug & 2.76 $\pm$ 0.08 & 0.9963 $\pm$ 0.0000 & 22.37 $\pm$ 0.06 & 0.8620 $\pm$ 0.0009 \\
+WavLM & Clean & 1.42 $\pm$ 0.02 & 0.9990 $\pm$ 0.0001 & 19.21 $\pm$ 0.21 & 0.8898 $\pm$ 0.0013 \\
+WavLM & Aug & 2.15 $\pm$ 0.13 & 0.9972 $\pm$ 0.0005 & 20.93 $\pm$ 1.87 & 0.8669 $\pm$ 0.0196 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

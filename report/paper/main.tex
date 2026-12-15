@@ -1,0 +1,278 @@
+% ============================================================================
+% CENG418 makale taslağı — IEEE konferans formatı (Overleaf'te doğrudan derlenir)
+% Editör: K5. Her bölümün başında kimin yazacağı/düzelteceği yazıyor.
+% Kırmızı \todo{...} kutuları: henüz gelmeyen sonuçlar (CNN, saldırı bazında EER, Grad-CAM).
+% Tablolar: tables/*.tex, scripts/make_tables.py --lang en çıktısı (yeni sonuç gelince üzerine kopyala).
+% ============================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{How Robust Are Audio Deepfake Detectors to Unseen Generators, Codecs and Noise? A Comparison of CNN and Self-Supervised Front Ends}
+
+\author{
+\IEEEauthorblockN{Author 1, Author 2, Author 3, Author 4, Author 5}
+\IEEEauthorblockA{Department of Computer Engineering, \.{I}zmir K\^{a}tip \c{C}elebi University, \.{I}zmir, T\"{u}rkiye\\
+\todo{e-mail adresleri}}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------------------- K5
+\begin{abstract}
+Audio deepfake detectors routinely report near-perfect accuracy on laboratory benchmarks, yet real
+recordings reach them after lossy compression, telephone transmission and background noise, and
+are produced by generators never seen in training. We measure how far this gap reaches for two
+families of detectors: a ResNet18 operating on log-Mel spectrograms, and lightweight classifiers on
+frozen self-supervised (SSL) speech models (wav2vec~2.0, HuBERT, WavLM) that learn a weighted
+combination of all transformer layers. All models are trained on ASVspoof~2019 LA, evaluated on its
+unseen attacks (A07--A19), on eight controlled degradations (MP3, Opus, GSM and white/pink noise
+down to 5\,dB SNR) and on the In-the-Wild dataset, with and without codec/noise data augmentation.
+SSL detectors reach 1.4--1.7\% EER on the ASVspoof evaluation set, but their EER rises to
+14--33\% at 5\,dB SNR and to 19--25\% on In-the-Wild recordings. Augmentation reduces the 5\,dB
+EER to about 5\% for every SSL model at the cost of roughly one percentage point on clean data,
+while it does not close the In-the-Wild gap. \todo{CNN ve Grad-CAM bulgusu: 1--2 cümle}
+\end{abstract}
+
+\begin{IEEEkeywords}
+audio deepfake detection, anti-spoofing, robustness, self-supervised learning, data augmentation, Grad-CAM
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------------- K5
+\section{Introduction}
+Text-to-speech (TTS) and voice conversion (VC) systems can now imitate a target speaker from a few
+seconds of audio, which makes synthetic speech a practical tool for fraud and disinformation.
+Spoofing countermeasures have advanced quickly through the ASVspoof challenge series
+\cite{todisco2019asvspoof,wang2020asvspoof,liu2023asvspoof2021}, and state-of-the-art systems
+report equal error rates (EER) below 1\% on the ASVspoof~2019 logical access (LA) benchmark
+\cite{jung2022aasist,tak2022wav2vec}.
+
+These numbers are obtained under favourable conditions: the test audio is clean, studio-quality
+speech, and several of the test attacks are closely related to the training attacks. A detector
+deployed in a messaging app or on a phone line faces three additional problems at once:
+(i) speech produced by generators it has never seen, (ii) lossy codecs such as MP3, Opus (used by
+WhatsApp voice messages) and GSM, which remove exactly the high-frequency detail many detectors
+rely on, and (iii) additive noise. M\"uller et al.\ showed that detectors trained on ASVspoof lose
+most of their accuracy on real-world deepfakes of public figures \cite{muller2022itw}.
+
+This paper asks how robust current detector families are to these shifts, and whether a simple
+codec/noise augmentation of the training set is enough to restore robustness. We compare a
+spectrogram CNN with three frozen SSL front ends under a single training and evaluation protocol.
+Our contributions are:
+\begin{itemize}
+\item a controlled comparison of a log-Mel ResNet18 and three SSL front ends (wav2vec~2.0, HuBERT,
+      WavLM) on unseen attacks, eight codec/noise conditions and In-the-Wild data, with two seeds
+      per configuration;
+\item an analysis of what codec/noise augmentation buys and costs for each model family;
+\item an analysis of which SSL layers the detectors rely on, and how augmentation shifts this
+      preference;
+\item a Grad-CAM \cite{selvaraju2017gradcam} analysis of the frequency regions the CNN attends to,
+      and of how degradations move this focus.
+\end{itemize}
+Code, configuration files and result tables are public: \todo{GitHub linki}.
+
+% ---------------------------------------------------------------------------- K5
+\section{Related Work}
+\textbf{Benchmarks.} ASVspoof~2019 LA \cite{wang2020asvspoof} contains bona fide speech from VCTK
+speakers and spoofed speech from 19 TTS/VC systems; six (A01--A06) are used for training and
+development, and thirteen (A07--A19) for evaluation, two of which (A16, A19) reuse training
+algorithms. ASVspoof~2021 \cite{liu2023asvspoof2021} added telephony codecs and compressed
+deepfake data, confirming that transmission channels substantially degrade performance.
+The In-the-Wild dataset \cite{muller2022itw} collects real and fake recordings of public figures
+from the internet and has become a standard test for real-world generalization.
+
+\textbf{Spectro-temporal detectors.} Early countermeasures used hand-crafted cepstral features
+with GMM or CNN back ends; later work compared LFCC, spectrogram and raw-waveform front ends with
+LCNN and ResNet classifiers \cite{wang2021comparative}. End-to-end models such as RawNet2
+\cite{tak2021rawnet2} and the graph-attention network AASIST \cite{jung2022aasist} learn directly
+from the waveform and are strong baselines. Image-style CNNs on log-Mel spectrograms, often
+initialised from ImageNet \cite{he2016resnet}, remain a common and inexpensive choice; transformer
+alternatives such as AST \cite{gong2021ast} operate on the same representation.
+
+\textbf{Self-supervised front ends.} Speech models pre-trained without labels, such as
+wav2vec~2.0 \cite{baevski2020wav2vec}, HuBERT \cite{hsu2021hubert} and WavLM \cite{chen2022wavlm},
+transfer well to spoofing detection. Fine-tuning wav2vec~2.0 with RawBoost-style augmentation
+gives some of the lowest reported EERs on ASVspoof~2021 \cite{tak2022wav2vec}. Wang and
+Yamagishi showed that even frozen SSL features with a light back end generalize better than
+hand-crafted features \cite{wang2022ssl}. Layer-wise studies of SSL models show that acoustic
+and phonetic information peak in different layers \cite{pasad2021layerwise}, motivating a learned
+weighting over layers instead of using only the last one.
+
+\textbf{Explainability.} Ge et al.\ used SHAP to reveal which parts of the input spoofing models
+rely on \cite{ge2022shap}. We use Grad-CAM \cite{selvaraju2017gradcam} on the CNN and add a
+question that is, to our knowledge, rarely asked: does the attended frequency region change when
+the input is compressed or noisy?
+
+% ---------------------------------------------------------------------------- K1 + K2 (+K3/K4)
+\section{Method}
+\subsection{Data}
+% K1 düzeltir
+We train on the ASVspoof~2019 LA training set (25{,}380 utterances, 2{,}580 bona fide,
+attacks A01--A06) and select models on its development set (24{,}844 utterances, same attacks).
+The evaluation set contains 71{,}237 utterances (7{,}355 bona fide) generated by A07--A19.
+In-the-Wild (ITW) \cite{muller2022itw} contributes 31{,}779 utterances (19{,}963 bona fide,
+11{,}816 spoofed) and is used only for testing. All audio is resampled to 16\,kHz mono and fixed
+to 4\,s (64{,}000 samples): shorter files are repeated, longer files are cropped at a random
+offset during training and from the beginning during evaluation. Labels follow the convention
+bona fide $=1$, spoof $=0$.
+
+\subsection{Degradations and augmentation}
+% K2 düzeltir
+We simulate transmission channels with ffmpeg: MP3 at 16 and 32\,kbps (libmp3lame), Opus at
+12\,kbps, and GSM~06.10 after down-sampling to 8\,kHz; each signal is encoded, decoded and
+resampled back to 16\,kHz. Additive white or pink noise (chosen at random per utterance) is
+scaled relative to the signal power to reach 20, 10 or 5\,dB SNR. Because degrading the full
+evaluation set eight times is costly, we draw a fixed subset of 10{,}000 evaluation utterances
+(2{,}000 bona fide, 8{,}000 spoofed, stratified by attack, seed 42) and create one copy per
+condition, giving eight test sets including the undegraded \emph{clean} copy.
+
+For augmentation, every training utterance receives one random degradation, producing a second
+training set of the same size: with probability 0.5 a codec (MP3 at 16/24/32\,kbps, Opus at
+8/12/16\,kbps, or GSM) and otherwise white or pink noise with SNR drawn uniformly from
+$[5, 20]$\,dB. Augmented models are trained on this copy; the development set stays clean.
+
+\subsection{Models}
+% K3 (CNN) ve K4 (SSL) düzeltir
+\textbf{CNN.} The log-Mel front end uses a 512-point FFT, 25\,ms windows, 10\,ms hop and 80 Mel
+bands, followed by $\log(x+10^{-6})$, giving an $80\times401$ input. A ResNet18
+\cite{he2016resnet} initialised from ImageNet is adapted to one input channel by averaging the
+first-layer filters over RGB; a learnable batch normalisation rescales the input, and the final
+layer outputs two logits.
+
+\textbf{SSL front ends.} We use the base versions of wav2vec~2.0, HuBERT and WavLM (12
+transformer layers, 768 dimensions) as frozen feature extractors. For each utterance, the
+outputs of the convolutional encoder and the 12 transformer layers are averaged over time,
+giving a $13\times768$ embedding that is stored once. The classifier normalises each layer with
+a parameter-free layer norm, combines the layers with softmax-normalised learnable weights, and
+applies an MLP ($768\to256\to2$, ReLU, dropout 0.3). The learned weights indicate which layers
+the detector uses.
+
+\todo{AST yapılacaksa buraya; yapılmayacaksa bu satırı sil}
+
+\subsection{Training and evaluation}
+% K3 + K5
+All models share one training loop: AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$),
+cosine schedule, class-weighted cross-entropy against the 1:9 class imbalance, and early stopping
+when the development EER does not improve for three epochs (at most 20 epochs for the CNN with
+batch size 64, and 30 epochs for SSL heads with batch size 256). Every configuration is trained
+with two seeds; we report mean $\pm$ standard deviation.
+
+The detection score is $s=z_{\text{bona}}-z_{\text{spoof}}$. EER is computed from the ROC curve
+by linear interpolation at the point where false acceptance and false rejection rates are equal.
+We also report ROC-AUC, and macro-F1 at the EER threshold of the development set, so that no
+threshold is tuned on test data. Robustness is summarised as
+$\Delta\text{EER} = \text{EER}_{\text{condition}} - \text{EER}_{\text{clean}}$ on the 10k subset.
+Per-attack EER uses all bona fide utterances and the spoofed utterances of one attack. All models
+are scored with the same evaluation script.
+
+% ---------------------------------------------------------------------------- herkes, K5 birleştirir
+\section{Results}
+\subsection{Unseen attacks and In-the-Wild}
+Table~\ref{tab:table1_main} lists the main results. \todo{CNN satırları gelince tabloyu yeniden üret}
+All SSL detectors generalise well to the unseen ASVspoof attacks, with EERs of 1.42\% (WavLM),
+1.54\% (wav2vec~2.0) and 1.69\% (HuBERT) when trained on clean data. On In-the-Wild, however, the
+same models reach 19.2--24.8\% EER, more than ten times higher. Augmentation raises the clean
+evaluation EER by 0.7--1.1 points for every SSL model.
+
+\input{tables/table1_main}
+
+\subsection{Per-attack analysis}
+\todo{Tablo 3 (A07--A19) ve Şekil 3: evaluate.py çıktısıyla gelecek. Hangi saldırı en zor? A16/A19 (eğitimdeki A04/A06 ile aynı algoritma) kolay mı?}
+
+\subsection{Robustness to codecs and noise}
+Table~\ref{tab:table2_robustness} and Fig.~\ref{fig:robust} show EER under each degradation.
+Models trained on clean data are fairly tolerant to MP3 at 32\,kbps and to Opus, but lose
+accuracy under GSM (4.4--5.6\% EER) and, above all, under noise: at 5\,dB SNR the EER reaches
+13.9\% (HuBERT), 14.1\% (WavLM) and 32.5\% (wav2vec~2.0). With augmentation the curves become
+almost flat; the mean $\Delta$EER over the seven degraded conditions falls from 3.6--8.8 points
+to 0.1--0.7 points, and the 5\,dB EER is about 5\% for all three models. Fig.~\ref{fig:gain}
+shows that the gain is concentrated in noise and GSM, while on clean and lightly compressed
+audio the augmented models are slightly worse.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_robustness.png}
+\caption{EER on the 10k evaluation subset under each degradation, for models trained on clean
+data (left) and with augmentation (right). Shaded bands show the standard deviation over two seeds.}
+\label{fig:robust}
+\end{figure*}
+
+\input{tables/table2_robustness}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_aug_gain.png}
+\caption{Gain from augmentation, EER(clean training) $-$ EER(augmented training), in percentage
+points. Positive values mean augmentation helps.}
+\label{fig:gain}
+\end{figure}
+
+\subsection{Which SSL layers are used?}
+% K4
+The learned layer weights favour the lower-middle layers. For wav2vec~2.0 the largest weights are
+on layers 2--4 in both settings. For HuBERT and WavLM the peak lies at layers 3--4 when trained on
+clean data and moves up (HuBERT: layer 6; WavLM: layer 5) after augmentation, suggesting that
+the augmented detectors lean on more abstract, noise-invariant representations.
+\todo{K4: katman ağırlığı figürünü (6 panel ya da tek birleşik grafik) ekle}
+
+\subsection{Grad-CAM analysis of the CNN}
+% K5
+We compute Grad-CAM on the last residual stage (and, for finer frequency resolution, the third
+stage) of the CNN for the true class of correctly classified utterances, average the maps over
+2{,}000 balanced utterances, and average them over time to obtain a frequency profile.
+\todo{Şekil: ortalama CAM (gerçek / sahte / fark) ve frekans profili. Bulgu: model hangi bantlara bakıyor?}
+\todo{Şekil: aynı seslerin temiz / MP3-16 / GSM / gürültü profilleri. GSM 3.4\,kHz üstünü kesiyor; model oraya bakıyorsa CNN'in GSM'deki kaybını bu açıklar.}
+
+% ---------------------------------------------------------------------------- K5
+\section{Discussion}
+\textbf{Benchmark accuracy overstates real-world reliability.} The roughly tenfold increase in EER
+from the ASVspoof evaluation set to In-the-Wild agrees with earlier findings \cite{muller2022itw}.
+Our controlled conditions isolate part of this gap: noise alone at 5--10\,dB SNR brings
+clean-trained SSL detectors to 9--33\% EER, comparable to their In-the-Wild error. Codecs are
+less harmful than expected, except for GSM, whose 8\,kHz sampling removes everything above
+4\,kHz.
+
+\textbf{Augmentation is a trade-off, not a free lunch.} Codec/noise augmentation almost removes the
+sensitivity to the simulated channels, but it costs about one point of EER on clean audio and it
+does not consistently improve In-the-Wild results: it helps wav2vec~2.0 (24.8$\to$20.5\%), barely
+changes HuBERT, and makes WavLM slightly worse and less stable across seeds
+(19.2$\to$20.9$\pm$1.9\%). A likely reason for the clean-data cost is that our augmented models
+never see undegraded training audio; mixing clean and augmented copies is a natural next step.
+The limited In-the-Wild benefit indicates that real-world recordings differ from ASVspoof in more
+than channel effects, for instance in speaking style, recording devices and generator families.
+
+\textbf{Pre-training matters more than architecture size.} With identical heads and data,
+wav2vec~2.0 is by far the most noise-sensitive front end, whereas HuBERT and WavLM degrade about
+half as much. WavLM was pre-trained with simulated noisy and overlapped speech \cite{chen2022wavlm},
+which plausibly explains part of its robustness and its best In-the-Wild EER.
+
+\todo{CNN vs SSL karşılaştırması ve Grad-CAM yorumu}
+
+\textbf{Limitations.} We use base-size SSL models without fine-tuning, a single 4\,s crop per
+utterance, synthetic degradations applied to one 10k subset, and two seeds per configuration.
+Results on other generators, languages and real transmission channels may differ.
+
+% ---------------------------------------------------------------------------- K5
+\section{Conclusion}
+We compared a spectrogram CNN and three frozen self-supervised front ends for audio deepfake
+detection under unseen attacks, codecs, noise and real-world recordings. Detectors that are
+almost perfect on ASVspoof~2019 LA degrade sharply under noise and on In-the-Wild data.
+Codec/noise augmentation is an effective and cheap remedy for channel effects, at a small cost
+on clean speech, but it does not solve real-world generalization. \todo{CNN + Grad-CAM sonucu}
+Future work includes fine-tuning the SSL models, mixing clean and augmented training data, and
+testing on real compressed and transmitted recordings.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\caption{EER (\%) under degradations and $\Delta$EER (10k eval subset)}
+\label{tab:table2_robustness}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccccc}
+\toprule
+Model & Training & Clean & MP3 16k & MP3 32k & Opus 12k & GSM & Noise 20dB & Noise 10dB & Noise 5dB & mean $\Delta$EER & max $\Delta$EER \\
+\midrule
+Wav2Vec 2.0 & Clean & 1.62 $\pm$ 0.04 & 2.74 $\pm$ 0.08 & 2.32 $\pm$ 0.11 & 2.70 $\pm$ 0.08 & 4.56 $\pm$ 0.06 & 7.80 $\pm$ 0.23 & 20.35 $\pm$ 1.77 & 32.52 $\pm$ 1.58 & +8.80 & +30.89 \\
+Wav2Vec 2.0 & Aug & 2.85 $\pm$ 0.00 & 3.35 $\pm$ 0.14 & 2.87 $\pm$ 0.11 & 2.80 $\pm$ 0.07 & 4.16 $\pm$ 0.14 & 2.65 $\pm$ 0.07 & 3.03 $\pm$ 0.03 & 5.50 $\pm$ 0.21 & +0.63 & +2.65 \\
+HuBERT & Clean & 2.04 $\pm$ 0.06 & 3.53 $\pm$ 0.04 & 2.25 $\pm$ 0.14 & 2.77 $\pm$ 0.03 & 4.43 $\pm$ 0.10 & 3.58 $\pm$ 0.11 & 9.15 $\pm$ 0.29 & 13.92 $\pm$ 0.10 & +3.62 & +11.88 \\
+HuBERT & Aug & 2.95 $\pm$ 0.00 & 3.05 $\pm$ 0.14 & 2.65 $\pm$ 0.07 & 3.17 $\pm$ 0.18 & 3.19 $\pm$ 0.21 & 1.65 $\pm$ 0.00 & 2.82 $\pm$ 0.11 & 5.08 $\pm$ 0.03 & +0.14 & +2.13 \\
+WavLM & Clean & 1.65 $\pm$ 0.00 & 4.30 $\pm$ 0.28 & 2.19 $\pm$ 0.15 & 2.15 $\pm$ 0.00 & 5.55 $\pm$ 0.07 & 4.20 $\pm$ 0.07 & 9.34 $\pm$ 0.00 & 14.08 $\pm$ 0.53 & +4.32 & +12.43 \\
+WavLM & Aug & 2.38 $\pm$ 0.11 & 2.64 $\pm$ 0.29 & 2.35 $\pm$ 0.15 & 2.33 $\pm$ 0.04 & 3.02 $\pm$ 0.18 & 2.37 $\pm$ 0.32 & 3.17 $\pm$ 0.04 & 5.45 $\pm$ 0.07 & +0.67 & +3.08 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
