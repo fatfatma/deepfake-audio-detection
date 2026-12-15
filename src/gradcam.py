@@ -247,18 +247,21 @@ def plot_examples(examples, out, lang="tr"):
 # --------------------------------------------------------------------------- #
 def analyze(ckpt, feat_dir=None, conditions=("clean", "mp3_16", "gsm", "noise_10"), n=2000,
             out_dir="results/figures", deg_root=None, eval_set="eval", batch_size=32, num_workers=2,
-            lang="tr", device=None, layer="layer4"):
-    from src.evaluate import condition_of, experiment_meta, load_checkpoint, make_dataset
+            lang="tr", device=None, layer="layer4", all_samples=False):
+    """all_samples=True: yanlış sınıflanan sesler de profile girer (ITW gibi modelin çoğunu yanlış
+    bildiği setlerde 'model neye bakıyor' sorusu için; ortalama CAM haritası yine yalnız doğrulardan)."""
+    from src.evaluate import condition_of, experiment_meta, is_cnn, load_checkpoint, make_dataset
 
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     model, cfg = load_checkpoint(ckpt, device)
     meta = experiment_meta(cfg)
-    if meta["model"] != "cnn":
+    if not is_cnn(meta):
         raise ValueError("Grad-CAM yalnız CNN (resnet18) checkpoint'leri için")
     featurizer = LogMel().to(device)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = f"{meta['exp_id']}_seed{meta['seed']}" + ("" if layer == "layer4" else f"_{layer}")
+    tag = (f"{meta['exp_id']}_seed{meta['seed']}" + ("" if layer == "layer4" else f"_{layer}")
+           + ("" if eval_set == "eval" else f"_{eval_set}"))
     rows = []
     hz = mel_center_hz()
 
@@ -268,7 +271,7 @@ def analyze(ckpt, feat_dir=None, conditions=("clean", "mp3_16", "gsm", "noise_10
         res = run_cams(model, _balanced_subset(ds, n), device, featurizer, batch_size, num_workers, layer=layer)
         print(f"[{tag}] {eval_set}: doğru sınıflanan gerçek={res['count'][1]} sahte={res['count'][0]}", flush=True)
         plot_mean(res, out_dir / f"gradcam_{tag}_mean.png", f"Grad-CAM — {tag} ({eval_set})", lang)
-        pr = res["profiles"][res["profiles"]["correct"]]
+        pr = res["profiles"] if all_samples else res["profiles"][res["profiles"]["correct"]]
         pc = [c for c in pr.columns if c.startswith("p")]
         prof = {c: pr[pr["label"] == c][pc].mean().values for c in (1, 0)}
         names = ("Gerçek", "Sahte") if lang == "tr" else ("Bona fide", "Spoof")
@@ -278,6 +281,7 @@ def analyze(ckpt, feat_dir=None, conditions=("clean", "mp3_16", "gsm", "noise_10
         plot_examples(res["examples"], out_dir / f"gradcam_{tag}_examples.png", lang)
         for c in (1, 0):
             rows.append({"set": eval_set, "class": "bonafide" if c else "spoof",
+                         "n": int((pr["label"] == c).sum()), "samples": "all" if all_samples else "correct",
                          **{f"{h:.0f}Hz": v for h, v in zip(hz, prof[c])}})
 
     # 3) aynı seslerde koşul karşılaştırması (K2'nin bozuk setleri utt_id'leri ortak)
@@ -304,7 +308,8 @@ def analyze(ckpt, feat_dir=None, conditions=("clean", "mp3_16", "gsm", "noise_10
                 pc = [k for k in p.columns if k.startswith("p")]
                 prof = p[pc].mean().values
                 curves[c] = prof
-                rows.append({"set": f"deg_{c}", "class": "all", **{f"{h:.0f}Hz": v for h, v in zip(hz, prof)}})
+                rows.append({"set": f"deg_{c}", "class": "all", "n": len(p), "samples": "correct",
+                             **{f"{h:.0f}Hz": v for h, v in zip(hz, prof)}})
                 print(f"  deg_{c}: {len(p)} ses", flush=True)
     if curves:
         lbl = _cond_labels(lang)
@@ -313,7 +318,12 @@ def analyze(ckpt, feat_dir=None, conditions=("clean", "mp3_16", "gsm", "noise_10
                       out_dir / f"gradcam_{tag}_conditions.png",
                       ("Bozulmanın odağa etkisi — " if lang == "tr" else "Effect of degradation — ") + tag, lang)
     if rows:
-        pd.DataFrame(rows).to_csv(out_dir / f"gradcam_{tag}_profiles.csv", index=False, float_format="%.5f")
+        df = pd.DataFrame(rows)
+        df.insert(0, "layer", layer)
+        df.insert(0, "seed", meta["seed"])
+        df.insert(0, "train_data", meta["train_data"])
+        df.insert(0, "model", meta["model"])
+        df.to_csv(out_dir / f"gradcam_{tag}_profiles.csv", index=False, float_format="%.5f")
     print("Yazıldı:", out_dir, flush=True)
     return rows
 
@@ -336,11 +346,15 @@ def main(argv=None) -> int:
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--num-workers", type=int, default=2)
     ap.add_argument("--lang", choices=["tr", "en"], default="tr")
+    ap.add_argument("--eval-set", default="eval", help="gerçek/sahte karşılaştırmasının seti: eval ya da itw")
+    ap.add_argument("--all-samples", action="store_true",
+                    help="frekans profiline yanlış sınıflananları da kat (ITW için önerilir)")
     ap.add_argument("--layer", choices=["layer4", "layer3"], default="layer4",
                     help="layer4: plandaki son konvolüsyon katmanı; layer3: frekans çözünürlüğü 2 kat")
     a = ap.parse_args(argv)
     analyze(a.ckpt, a.feat_dir, a.conditions, a.n, a.out_dir, a.deg_root, batch_size=a.batch_size,
-            num_workers=a.num_workers, lang=a.lang, layer=a.layer)
+            num_workers=a.num_workers, lang=a.lang, layer=a.layer, eval_set=a.eval_set,
+            all_samples=a.all_samples)
     return 0
 
 

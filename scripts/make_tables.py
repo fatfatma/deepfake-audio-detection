@@ -31,11 +31,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-MODELS = ["cnn", "wav2vec2", "hubert", "wavlm", "ast"]
+MODELS = ["cnn", "cnn_cmn", "wav2vec2", "hubert", "wavlm", "ast"]
 CONDS = ["clean", "mp3_16", "mp3_32", "opus_12", "gsm", "g711", "noise_20", "noise_10", "noise_5"]
 ATTACKS = [f"A{i:02d}" for i in range(7, 20)]
 LABELS = {
-    "tr": {"model": {"cnn": "CNN (ResNet18)", "wav2vec2": "Wav2Vec 2.0", "hubert": "HuBERT", "wavlm": "WavLM",
+    "tr": {"model": {"cnn": "CNN (ResNet18)", "cnn_cmn": "CNN + CMN", "wav2vec2": "Wav2Vec 2.0", "hubert": "HuBERT", "wavlm": "WavLM",
                      "ast": "AST"},
            "train": {"clean": "Temiz", "aug": "Aug"},
            "cond": {"clean": "Temiz", "mp3_16": "MP3 16k", "mp3_32": "MP3 32k", "opus_12": "Opus 12k",
@@ -45,7 +45,7 @@ LABELS = {
            "panel": {"clean": "Temiz veriyle eğitim", "aug": "Augmentation ile eğitim"},
            "cond_axis": "Test koşulu", "attack_axis": "Saldırı (ASVspoof 2019 LA eval)",
            "gain_note": "↑ aug daha iyi", "model_col": "Model", "train_col": "Eğitim"},
-    "en": {"model": {"cnn": "CNN (ResNet18)", "wav2vec2": "Wav2Vec 2.0", "hubert": "HuBERT", "wavlm": "WavLM",
+    "en": {"model": {"cnn": "CNN (ResNet18)", "cnn_cmn": "CNN + CMN", "wav2vec2": "Wav2Vec 2.0", "hubert": "HuBERT", "wavlm": "WavLM",
                      "ast": "AST"},
            "train": {"clean": "Clean", "aug": "Aug"},
            "cond": {"clean": "Clean", "mp3_16": "MP3 16k", "mp3_32": "MP3 32k", "opus_12": "Opus 12k",
@@ -57,15 +57,16 @@ LABELS = {
            "gain_note": "↑ aug better", "model_col": "Model", "train_col": "Training"},
 }
 # Kategorik renkler sabit sırayla (model kimliğine bağlı, sıraya değil); işaretçi ikinci kodlama
-COLORS = {"cnn": "#257de0", "wav2vec2": "#f47230", "hubert": "#00b894", "wavlm": "#f2a600", "ast": "#ee7fac"}
-MARKERS = {"cnn": "o", "wav2vec2": "s", "hubert": "^", "wavlm": "D", "ast": "v"}
+COLORS = {"cnn": "#257de0", "cnn_cmn": "#ee7fac", "wav2vec2": "#f47230", "hubert": "#00b894", "wavlm": "#f2a600",
+          "ast": "#6a4ce2"}
+MARKERS = {"cnn": "o", "cnn_cmn": "P", "wav2vec2": "s", "hubert": "^", "wavlm": "D", "ast": "v"}
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
 
 
 # --------------------------------------------------------------------------- #
 # Okuma ve normalize etme
 # --------------------------------------------------------------------------- #
-_CKPT_RE = re.compile(r"(?P<model>[a-z0-9]+)_(?P<train>clean|aug)_seed(?P<seed>\d+)")
+_CKPT_RE = re.compile(r"(?P<model>[a-z0-9_]+?)_(?P<train>clean|aug)_seed(?P<seed>\d+)")
 
 
 def normalize(df: pd.DataFrame, source: str = "") -> pd.DataFrame:

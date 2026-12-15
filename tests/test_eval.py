@@ -211,6 +211,65 @@ def test_gradcam_runs():
         assert (d / "fig" / "gradcam_cnn_clean_seed1_profiles.csv").exists()
 
 
+def test_cnn_cmn_meta_and_eval():
+    """CMN'li CNN: ayrı model adı (cnn_cmn), deg_* yine ham sesten Log-Mel ile değerlendirilir."""
+    if not _have_torch():
+        print("   (torch yok, atlandı)")
+        return
+    import torch
+    from src.evaluate import evaluate, experiment_meta, is_cnn
+    from src.models.resnet import build_resnet18
+    base = {"exp_id": "cnn_cmn_aug", "seed": 2, "data": {"train_split": "train_aug"}}
+    m = experiment_meta({**base, "model": {"name": "resnet18", "cmn": True}})
+    assert m["model"] == "cnn_cmn" and m["train_data"] == "aug" and is_cnn(m)
+    assert experiment_meta({**base, "model": {"name": "resnet18"}})["model"] == "cnn"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        d = Path(d)
+        _fake_cache(d, "dev", "logmel", (80, 401), n=16)
+        _fake_cache(d, "eval", "logmel", (80, 401), n=16)
+        cfg = {**base, "model": {"name": "resnet18", "pretrained": True, "cmn": True}}
+        torch.save({"model": build_resnet18(pretrained=False, cmn=True).state_dict(), "cfg": cfg}, d / "c.pt")
+        df = evaluate(d / "c.pt", d, sets=["dev", "eval"], out_dir=d / "res", num_workers=0, device="cpu")
+        assert df["model"].eq("cnn_cmn").all() and (d / "res" / "cnn_cmn_aug_seed2.csv").exists()
+
+
+def test_compare_gradcam_band_energy_sign():
+    """compare_gradcam: eval'de sahtenin üst bandı güçlü, itw'de zayıf -> fark işaretleri doğru; itw Grad-CAM çalışır."""
+    if not _have_torch():
+        print("   (torch yok, atlandı)")
+        return
+    import importlib.util
+    import torch
+    from src.gradcam import analyze, mel_center_hz
+    from src.models.resnet import build_resnet18
+    spec = importlib.util.spec_from_file_location("compare_gradcam", ROOT / "scripts" / "compare_gradcam.py")
+    cg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cg)
+    hi = mel_center_hz() > 4000
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        d = Path(d)
+        for split, sign in (("eval", +1), ("itw", -1)):
+            _fake_cache(d, split, "logmel", (80, 401), n=16)
+            x = np.load(d / f"{split}_logmel.npy").astype(np.float32)
+            lab = pd.read_csv(d / f"{split}_index.csv")["label"].values
+            x[np.ix_(lab == 0, hi)] += sign * 2.0      # sahte seslerin üst bandı
+            np.save(d / f"{split}_logmel.npy", x.astype(np.float16))
+        e_eval, e_itw = cg.band_energy(d, "eval", 16), cg.band_energy(d, "itw", 16)
+        assert (e_eval[0] - e_eval[1])[hi].mean() > 1 and (e_itw[0] - e_itw[1])[hi].mean() < -1
+        cfg = {"exp_id": "cnn_cmn_clean", "seed": 1, "data": {"train_split": "train"},
+               "model": {"name": "resnet18", "pretrained": False, "cmn": True}}
+        torch.save({"model": build_resnet18(pretrained=False, cmn=True).state_dict(), "cfg": cfg}, d / "c.pt")
+        analyze(d / "c.pt", d, conditions=[], n=16, out_dir=d / "gc", num_workers=0, device="cpu",
+                layer="layer3", eval_set="itw", all_samples=True)
+        pf = d / "gc" / "gradcam_cnn_cmn_clean_seed1_layer3_itw_profiles.csv"
+        prof = pd.read_csv(pf)
+        assert set(prof["class"]) == {"bonafide", "spoof"} and prof["model"].eq("cnn_cmn").all()
+        assert prof["n"].sum() == 12 and prof["samples"].eq("all").all()   # 4 gerçek + 8 sahte, yanlışlar dahil
+        assert cg.main(["--logmel-dir", str(d), "--profiles", str(pf), "--n", "16",
+                        "--out", str(d / "gc" / "cmp")]) == 0
+        assert (d / "gc" / "cmp.png").exists() and (d / "gc" / "cmp_band_energy.csv").exists()
+
+
 def test_make_tables_legacy_and_new():
     """make_tables: eski eval_ssl formatı (ckpt adından) + yeni format; ΔEER yeniden hesaplanır."""
     import importlib.util
@@ -239,6 +298,7 @@ def test_make_tables_legacy_and_new():
         assert mt.main(["--inputs", str(d / "old.csv"), str(d / "cnn_aug_seed1.csv"), "--out-dir", str(d)]) == 0
         t1 = pd.read_csv(d / "tables" / "table1_main.csv")
         assert t1.iloc[0, 0].startswith("CNN") and "1.50 ± 0.00" in t1.iloc[1].values
+        assert mt._CKPT_RE.search("cnn_cmn_clean_seed1.pt").group("model") == "cnn_cmn"
         assert (d / "tables" / "table3_attacks.tex").exists() and (d / "figures" / "fig1_robustness.png").exists()
 
 
