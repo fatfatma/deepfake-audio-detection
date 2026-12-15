@@ -25,7 +25,7 @@ F1 eşiği dev setindeki EER noktasından alınır; dev verilmezse F1 boş kalı
   - attack = "all" satırı setin tamamı; A07..A19 satırları saldırı bazında EER
     (tüm bonafide + o saldırının sahte sesleri). itw için sadece "all".
   - delta_eer yalnız deg_* setlerinde: EER(koşul) - EER(deg_clean), aynı saldırı için.
-  - model: cnn | wav2vec2 | hubert | wavlm ; train_data: clean | aug
+  - model: cnn | cnn_cmn | wav2vec2 | hubert | wavlm ; train_data: clean | aug
 
 --scores-dir verilirse ses başına skorlar da yazılır (utt_id, label, attack, score):
 In-the-Wild konuşmacı bazında analiz (K1) ve Grad-CAM örnek seçimi bunları kullanır.
@@ -71,12 +71,18 @@ def experiment_meta(cfg: dict) -> dict:
     """Config'ten sonuç CSV'sinin kimlik kolonları."""
     d = cfg.get("data", {})
     if cfg["model"]["name"] == "resnet18":
-        model, feat = "cnn", "logmel"
+        # CMN'li CNN (K3, model.cmn: true) tablolarda ayrı satır olsun diye ayrı ad alır
+        model, feat = ("cnn_cmn" if cfg["model"].get("cmn") else "cnn"), "logmel"
     else:
         model = feat = d.get("feature_name", cfg["model"]["name"])
     train_data = "aug" if "aug" in str(d.get("train_split", "")) else "clean"
     return {"exp_id": cfg.get("exp_id", f"{model}_{train_data}"), "model": model,
             "train_data": train_data, "seed": int(cfg.get("seed", 0)), "feature_name": feat}
+
+
+def is_cnn(meta: dict) -> bool:
+    """Log-Mel CNN mi (cnn, cnn_cmn)? SSL başlıkları embedding okur, CNN'ler Log-Mel."""
+    return meta["feature_name"] == "logmel"
 
 
 def condition_of(set_name: str) -> str:
@@ -181,7 +187,7 @@ def evaluate(ckpt, feat_dir, sets=("dev", "eval", "itw", "deg"), out_dir="result
     feat_dir = Path(feat_dir)
     model, cfg = load_checkpoint(ckpt, device)
     meta = experiment_meta(cfg)
-    raw_ok = meta["model"] == "cnn"           # ham sesten Log-Mel yalnız CNN için anlamlı
+    raw_ok = is_cnn(meta)                     # ham sesten Log-Mel yalnız CNN için anlamlı
     featurizer = LogMel().to(device) if raw_ok else None
 
     deg_sets = available_deg_sets(feat_dir, meta["feature_name"], raw_ok, deg_root) if "deg" in sets else []
