@@ -13,8 +13,12 @@ from torchvision.models import ResNet18_Weights, resnet18
 
 
 class ResNet18Spoof(nn.Module):
-    def __init__(self, pretrained: bool = True, num_classes: int = 2, dropout: float = 0.0):
+    def __init__(self, pretrained: bool = True, num_classes: int = 2, dropout: float = 0.0,
+                 cmn: bool = False):
         super().__init__()
+        # cmn=True: her Mel bandından sesin kendi zaman ortalaması çıkarılır (kanal/kayıt ortamı
+        # kaynaklı sabit spektral farkları siler). Parametresi yok; kapalıyken davranış eskisi gibi.
+        self.cmn = cmn
         weights = ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
         net = resnet18(weights=weights)
 
@@ -41,6 +45,8 @@ class ResNet18Spoof(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.dim() == 3:          # [B, 80, 401] -> [B, 1, 80, 401]
             x = x.unsqueeze(1)
+        if self.cmn:              # [B, 1, 80, T]: her bant için zaman ekseninde ortalama çıkar
+            x = x - x.mean(dim=-1, keepdim=True)
         return self.net(self.input_norm(x))
 
 

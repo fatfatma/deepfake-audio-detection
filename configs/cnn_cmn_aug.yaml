@@ -1,0 +1,38 @@
+# Augmented CNN + girdi normalizasyonu (CMN). cnn_aug.yaml ile aynı, tek fark model.cmn: true.
+# Eğitim: Elif'in augmented train seti (K2, sabit kopya, rastgele codec/gürültü), Log-Mel'i önceden çıkarılmış.
+# Dev: temiz dev (K1 önbelleği). Karşılaştırma adil olsun diye epoch, lr, batch vb. cnn.yaml ile aynı.
+# Seed'i komut satırından verin: python -m src.train --config configs/cnn_cmn_aug.yaml --seed 2
+
+exp_id: cnn_cmn_aug
+seed: 1
+
+data:
+  index: data_index/protocols.csv
+  train_split: train_aug
+  dev_split: dev
+  max_len: 64000
+  sample_rate: 16000
+  balanced_sampler: false
+  cache_dir: /kaggle/input/<logmel-dataset>/logmel              # dev için (K1 önbelleği)
+  train_cache_dir: /kaggle/working/cache/logmel                 # train_aug için (scripts/cache_aug_logmel.py çıktısı)
+
+model:
+  name: resnet18
+  pretrained: true
+  cmn: true             # her Mel bandından zaman ortalamasını çıkar
+
+train:
+  epochs: 20
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler: cosine
+  early_stop_patience: 3
+  num_workers: 4
+
+augment:
+  enabled: true         # veri hazır augmented kopyadan geliyor; eğitim sırasında ek bozulma yok
+
+output:
+  checkpoint_dir: checkpoints/
+  results_csv: results/results.csv
