@@ -12,13 +12,24 @@ import torch.nn as nn
 from torchvision.models import ResNet18_Weights, resnet18
 
 
+NORMS = ("none", "gmn", "cmn", "cmvn")
+
+
 class ResNet18Spoof(nn.Module):
     def __init__(self, pretrained: bool = True, num_classes: int = 2, dropout: float = 0.0,
-                 cmn: bool = False):
+                 cmn: bool = False, norm: str | None = None):
         super().__init__()
-        # cmn=True: her Mel bandından sesin kendi zaman ortalaması çıkarılır (kanal/kayıt ortamı
-        # kaynaklı sabit spektral farkları siler). Parametresi yok; kapalıyken davranış eskisi gibi.
-        self.cmn = cmn
+        # Girdi normalizasyonu (parametresiz; kapalıyken davranış eskisi gibi):
+        #   "cmn"  : her Mel bandından sesin kendi zaman ortalaması çıkarılır (kanal/kayıt ortamı
+        #            kaynaklı sabit spektral farkları siler). cmn=True ile aynı şey.
+        #   "gmn"  : sesin tüm Log-Mel'inin tek bir genel ortalaması çıkarılır (yalnız seviye).
+        #   "cmvn" : "cmn" + her banttaki zaman standart sapmasına bölme.
+        if norm is None:
+            norm = "cmn" if cmn else "none"
+        if norm not in NORMS:
+            raise ValueError(f"norm {NORMS} içinden biri olmalı, verilen: {norm!r}")
+        self.norm = norm
+        self.cmn = norm == "cmn"
         weights = ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
         net = resnet18(weights=weights)
 
@@ -45,8 +56,12 @@ class ResNet18Spoof(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.dim() == 3:          # [B, 80, 401] -> [B, 1, 80, 401]
             x = x.unsqueeze(1)
-        if self.cmn:              # [B, 1, 80, T]: her bant için zaman ekseninde ortalama çıkar
+        if self.norm == "gmn":    # [B, 1, 80, T]: tek bir genel ortalama (yalnız seviye)
+            x = x - x.mean(dim=(-2, -1), keepdim=True)
+        elif self.norm in ("cmn", "cmvn"):   # her bant için zaman ekseninde ortalama çıkar
             x = x - x.mean(dim=-1, keepdim=True)
+            if self.norm == "cmvn":          # ... ve zaman standart sapmasına böl
+                x = x / (x.std(dim=-1, keepdim=True) + 1e-5)
         return self.net(self.input_norm(x))
 
 
