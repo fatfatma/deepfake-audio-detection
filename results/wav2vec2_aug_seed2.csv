@@ -1,0 +1,11 @@
+exp_id,model,train_data,seed,set,condition,attack,n,n_bonafide,n_spoof,eer_pct,auc,f1_macro,delta_eer,threshold,ckpt,date
+wav2vec2_aug,wav2vec2,aug,2,eval,clean,all,71237,7355,63882,2.447006676207116,0.9970334633593536,,,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,itw,clean,all,31779,19963,11816,20.073304367311074,0.8819311643093548,,,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_clean,clean,all,10000,2000,8000,2.8499999999999983,0.9967348125,,0.0,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_mp3_16,mp3_16,all,10000,2000,8000,3.2499999999999987,0.9958126875,,0.40000000000000036,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_mp3_32,mp3_32,all,10000,2000,8000,2.787500000000001,0.9969515625,,-0.062499999999997335,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_opus_12,opus_12,all,10000,2000,8000,2.7499999999999982,0.996942375,,-0.10000000000000009,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_gsm,gsm,all,10000,2000,8000,4.256249999999999,0.993435875,,1.4062500000000004,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_noise_20,noise_20,all,10000,2000,8000,2.600000000000001,0.996825625,,-0.24999999999999734,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_noise_10,noise_10,all,10000,2000,8000,3.0062500000000014,0.996101375,,0.1562500000000031,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
+wav2vec2_aug,wav2vec2,aug,2,deg_noise_5,noise_5,all,10000,2000,8000,5.35,0.9888816875,,2.5000000000000013,,wav2vec2_aug_seed2.pt,"eval_ssl.py (K4, 2026-12-14)"
