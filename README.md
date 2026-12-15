@@ -20,7 +20,7 @@ dedektörleri, eğitimde hiç görmedikleri TTS/VC yöntemlerine, codec sıkış
 | K2 | Bozulma ve augmentation | `src/augment/`, `scripts/make_*.py`, `scripts/validate_degraded.py` |
 | K3 | CNN hattı + ortak eğitim döngüsü | `src/features/`, `src/models/resnet.py`, `src/train.py`, `scripts/cache_aug_logmel.py` |
 | K4 | Self-supervised Transformer'lar (Wav2Vec 2.0, HuBERT, WavLM) | `src/models/ssl_head.py`, `scripts/extract_embeddings.py`, `scripts/eval_ssl.py`, `scripts/plot_layer_weights.py` |
-| K5 | Değerlendirme, Grad-CAM, makale editörlüğü | `src/evaluate.py`, `src/metrics.py`, `src/gradcam.py`, `report/` |
+| K5 | Değerlendirme, Grad-CAM, makale editörlüğü | `src/evaluate.py`, `src/metrics.py`, `src/gradcam.py`, `tests/test_eval.py`, `report/` |
 | (toplantıda netleşecek) | AST | `src/models/ast.py` |
 
 ## Repo yapısı
@@ -55,7 +55,13 @@ tests/              test_data.py, test_augment.py, test_ssl.py
    Normalizasyon: wav2vec2 ve hubert `True`, wavlm `False` (HF preprocessor_config).
 7. **Bozulma koşulları:** `clean, mp3_16, mp3_32, opus_12, gsm, noise_20, noise_10, noise_5`
    (eval alt kümesi: `configs/eval_subset_10k.txt`, 2000 bonafide + 8000 spoof, seed=42).
-8. **Sonuç CSV'si:** formatı K5 belirler, `src/evaluate.py` içinde tanımlanır.
+8. **Sonuç CSV'si:** `src/evaluate.py` üretir, her deney için `results/<exp_id>_seed<N>.csv`.
+   Kolonlar: `exp_id, model, train_data, seed, set, condition, attack, n, n_bonafide, n_spoof,
+   eer_pct, auc, f1_macro, delta_eer, threshold, ckpt, date`.
+   `model` ∈ cnn, wav2vec2, hubert, wavlm; `train_data` ∈ clean, aug; `set` ∈ dev, eval, itw, deg_<koşul>.
+   `attack = all` setin tamamı, `A07..A19` saldırı bazında EER (tüm bonafide + o saldırı).
+   `delta_eer = EER(koşul) − EER(deg_clean)`. F1 eşiği dev setindeki EER noktasından alınır.
+   Metrikler tek yerde: `src/metrics.py` (`train.py` de bunu kullanır).
 
 ## Veri setleri (Kaggle)
 
@@ -108,6 +114,25 @@ python -m src.train --config configs/ssl_hubert_clean.yaml --seed 1
 ```
 Config'lerdeki `cache_dir` yollarını yukarıdaki tam yollarla doldurun.
 
+Değerlendirme (K5, CNN ve SSL için aynı komut):
+```bash
+# CNN: dev/eval/itw Log-Mel önbelleğinden, 8 bozulma koşulu K2'nin setinden (Log-Mel anlık)
+python -m src.evaluate --ckpt checkpoints/cnn_clean_seed1.pt \
+    --feat-dir /kaggle/input/datasets/ftmyldz03/dfad-logmel/cache/logmel --scores-dir /kaggle/working/scores
+# SSL: hepsi embedding dataset'inden
+python -m src.evaluate --ckpt checkpoints/hubert_aug_seed1.pt \
+    --feat-dir /kaggle/input/datasets/ftmyldz03/ssl-embeddings-hubert/ssl --scores-dir /kaggle/working/scores
+```
+Hızlı deneme için `--limit 500`. Çıktı `results/<exp_id>_seed<N>.csv`; bu dosyayı PR ile ekleyin.
+
+Tablolar ve grafikler (makale için, LaTeX dahil) ve CNN Grad-CAM:
+```bash
+python scripts/make_tables.py --out-dir results --lang en      # results/*.csv -> results/tables, results/figures
+python -m src.gradcam --ckpt checkpoints/cnn_clean_seed1.pt --feat-dir <logmel> --layer layer3
+```
+Hepsini Kaggle'da tek seferde yapmak için: `notebooks/k5_evaluation.ipynb` (Run All).
+Makale kaynağı: `report/paper/` (Overleaf'e zip olarak yüklenir).
+
 ## Kurulum
 
 ### Kaggle (önerilen)
@@ -132,6 +157,7 @@ pip install -r requirements.txt
 py tests\test_data.py
 py tests\test_augment.py
 py tests\test_ssl.py
+py tests\test_eval.py
 ```
 
 ## Git akışı
