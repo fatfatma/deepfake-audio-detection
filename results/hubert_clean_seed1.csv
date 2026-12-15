@@ -1,0 +1,11 @@
+exp_id,model,train_data,seed,set,condition,attack,n,n_bonafide,n_spoof,eer_pct,auc,f1_macro,delta_eer,threshold,ckpt,date
+hubert_clean,hubert,clean,1,eval,clean,all,71237,7355,63882,1.6313377841380774,0.9986737241639716,,,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,itw,clean,all,31779,19963,11816,22.76392563547913,0.8591945369753272,,,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_clean,clean,all,10000,2000,8000,2.000000000000001,0.9986075,,0.0,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_mp3_16,mp3_16,all,10000,2000,8000,3.5000000000000018,0.9945715,,1.5000000000000009,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_mp3_32,mp3_32,all,10000,2000,8000,2.149999999999998,0.997829125,,0.14999999999999725,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_opus_12,opus_12,all,10000,2000,8000,2.787500000000001,0.9967839375000002,,0.7875000000000001,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_gsm,gsm,all,10000,2000,8000,4.500000000000002,0.991016625,,2.500000000000001,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_noise_20,noise_20,all,10000,2000,8000,3.5000000000000018,0.9917616875000002,,1.5000000000000009,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_noise_10,noise_10,all,10000,2000,8000,8.94375,0.9661325625,,6.943749999999999,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
+hubert_clean,hubert,clean,1,deg_noise_5,noise_5,all,10000,2000,8000,13.849999999999998,0.9285020625,,11.849999999999998,,hubert_clean_seed1.pt,"eval_ssl.py (K4, 2026-12-14)"
