@@ -42,7 +42,8 @@ def build_model(cfg: dict) -> nn.Module:
     if name == "resnet18":
         from src.models.resnet import build_resnet18
         return build_resnet18(pretrained=cfg["model"].get("pretrained", True),
-                              cmn=cfg["model"].get("cmn", False))
+                              cmn=cfg["model"].get("cmn", False),
+                              norm=cfg["model"].get("norm"))
     if name == "ssl_head":
         from src.models.ssl_head import build_ssl_head  # K4
         return build_ssl_head(**cfg["model"].get("args", {}))
