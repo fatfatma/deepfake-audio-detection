@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\caption{Per-attack EER (\%) on the ASVspoof~2019 LA evaluation set (mean over seeds). Bold: the hardest attack for each model. A16 and A19 reuse the training algorithms A04 and A06.}
+\label{tab:table3_attacks}
+\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrrrrrrr}
+\toprule
+Model & Train & A07 & A08 & A09 & A10 & A11 & A12 & A13 & A14 & A15 & A16 & A17 & A18 & A19 \\
+\midrule
+CNN & Clean & 0.06 & 2.29 & 0.06 & 0.27 & 0.27 & 0.17 & 0.21 & 0.29 & 0.66 & 0.10 & \textbf{44.3} & 0.46 & 0.45 \\
+CNN & Aug & 0.38 & 3.48 & 0.12 & 0.66 & 0.60 & 0.47 & 0.38 & 0.43 & 0.55 & 0.76 & 7.18 & \textbf{13.3} & 5.78 \\
+CNN+CMN & Clean & 0.51 & 2.32 & 0.20 & 0.78 & 0.47 & 0.46 & 0.69 & 0.73 & 0.53 & 0.85 & 16.8 & \textbf{20.7} & 8.38 \\
+CNN+CMN & Aug & 0.30 & 3.84 & 0.07 & 0.54 & 0.48 & 0.39 & 0.28 & 0.31 & 0.54 & 0.68 & 3.84 & \textbf{9.08} & 3.38 \\
+Wav2Vec 2.0 & Clean & 0.46 & 0.48 & 0.02 & \textbf{3.44} & 0.19 & 0.21 & 0.00 & 0.22 & 0.63 & 0.49 & 1.98 & 1.57 & 2.81 \\
+Wav2Vec 2.0 & Aug & 0.67 & 0.66 & 0.07 & \textbf{6.10} & 1.56 & 1.01 & 0.03 & 0.35 & 0.69 & 1.24 & 3.44 & 4.28 & 3.60 \\
+HuBERT & Clean & 0.22 & 2.10 & 0.02 & 1.58 & 0.14 & 0.12 & 0.01 & 0.57 & 0.88 & 0.51 & \textbf{3.55} & 2.67 & 3.32 \\
+HuBERT & Aug & 0.41 & 1.48 & 0.08 & 2.02 & 0.28 & 0.42 & 0.12 & 0.37 & 0.59 & 1.07 & 3.47 & \textbf{6.25} & 5.24 \\
+WavLM & Clean & 0.22 & 1.71 & 0.05 & 1.88 & 0.46 & 0.10 & 0.01 & 0.59 & 0.67 & 0.56 & 2.08 & 1.17 & \textbf{3.25} \\
+WavLM & Aug & 0.29 & 2.14 & 0.08 & 2.00 & 0.65 & 0.39 & 0.01 & 0.36 & 0.43 & 0.85 & 3.12 & 3.69 & \textbf{4.96} \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

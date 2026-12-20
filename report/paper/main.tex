@@ -41,7 +41,12 @@ down to 5\,dB SNR) and on the In-the-Wild dataset, with and without codec/noise 
 SSL detectors reach 1.4--1.7\% EER on the ASVspoof evaluation set, but their EER rises to
 14--33\% at 5\,dB SNR and to 19--25\% on In-the-Wild recordings. Augmentation reduces the 5\,dB
 EER to about 5\% for every SSL model at the cost of roughly one percentage point on clean data,
-while it does not close the In-the-Wild gap. \todo{CNN ve Grad-CAM bulgusu: 1--2 cümle}
+while it does not close the In-the-Wild gap. The CNN is far more fragile: trained on clean data
+it reaches 6.7\% EER on ASVspoof but 81.8\% on In-the-Wild, i.e.\ it ranks real-world recordings
+in reverse. We trace this to a level shortcut: spoofed ASVspoof utterances are louder than bona
+fide ones in every Mel band (by 9\,dB on average), whereas in In-the-Wild they are about 7\,dB quieter.
+Removing each band's mean per utterance (CMN) cuts the CNN's In-the-Wild EER to 22.5\%, and with
+augmentation yields the most robust CNN (3.2\% EER, mean $\Delta$EER 0.7 points).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -71,15 +76,18 @@ spectrogram CNN with three frozen SSL front ends under a single training and eva
 Our contributions are:
 \begin{itemize}
 \item a controlled comparison of a log-Mel ResNet18 and three SSL front ends (wav2vec~2.0, HuBERT,
-      WavLM) on unseen attacks, eight codec/noise conditions and In-the-Wild data, with two seeds
+      WavLM) on unseen attacks, eight codec/noise conditions and In-the-Wild data, with several seeds
       per configuration;
 \item an analysis of what codec/noise augmentation buys and costs for each model family;
 \item an analysis of which SSL layers the detectors rely on, and how augmentation shifts this
       preference;
+\item evidence that a spectrogram CNN trained on ASVspoof can learn a band-energy shortcut that
+      inverts on real-world data, and that per-utterance mean normalisation of the input (CMN)
+      removes it;
 \item a Grad-CAM \cite{selvaraju2017gradcam} analysis of the frequency regions the CNN attends to,
-      and of how degradations move this focus.
+      and of how degradations and CMN move this focus.
 \end{itemize}
-Code, configuration files and result tables are public: \todo{GitHub linki}.
+Code, configuration files and result tables are public: \url{https://github.com/fatfatma/deepfake-audio-detection}.
 
 % ---------------------------------------------------------------------------- K5
 \section{Related Work}
@@ -170,15 +178,21 @@ a parameter-free layer norm, combines the layers with softmax-normalised learnab
 applies an MLP ($768\to256\to2$, ReLU, dropout 0.3). The learned weights indicate which layers
 the detector uses.
 
-\todo{AST yapılacaksa buraya; yapılmayacaksa bu satırı sil}
+\textbf{CNN with cepstral mean normalisation (CNN+CMN).} The clean-trained CNN turned out to
+score In-the-Wild recordings systematically in reverse (Section~\ref{sec:results}). We therefore
+train a second variant in which the mean over time of every Mel band is subtracted from the input
+spectrogram of each utterance before the network, analogous to cepstral mean normalisation.
+This removes the per-utterance spectral envelope, i.e.\ any stationary channel or recording
+colouration, and forces the CNN to rely on spectro-temporal patterns rather than on overall band
+energies. All other settings are identical to the CNN.
 
 \subsection{Training and evaluation}
 % K3 + K5
 All models share one training loop: AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$),
 cosine schedule, class-weighted cross-entropy against the 1:9 class imbalance, and early stopping
 when the development EER does not improve for three epochs (at most 20 epochs for the CNN with
-batch size 64, and 30 epochs for SSL heads with batch size 256). Every configuration is trained
-with two seeds; we report mean $\pm$ standard deviation.
+batch size 64, and 30 epochs for SSL heads with batch size 256). CNN configurations are trained with five seeds and SSL configurations with two seeds; we report
+mean $\pm$ standard deviation over seeds.
 
 The detection score is $s=z_{\text{bona}}-z_{\text{spoof}}$. EER is computed from the ROC curve
 by linear interpolation at the point where false acceptance and false rejection rates are equal.
@@ -189,18 +203,36 @@ Per-attack EER uses all bona fide utterances and the spoofed utterances of one a
 are scored with the same evaluation script.
 
 % ---------------------------------------------------------------------------- herkes, K5 birleştirir
-\section{Results}
+\section{Results}\label{sec:results}
 \subsection{Unseen attacks and In-the-Wild}
-Table~\ref{tab:table1_main} lists the main results. \todo{CNN satırları gelince tabloyu yeniden üret}
+Table~\ref{tab:table1_main} lists the main results.
 All SSL detectors generalise well to the unseen ASVspoof attacks, with EERs of 1.42\% (WavLM),
-1.54\% (wav2vec~2.0) and 1.69\% (HuBERT) when trained on clean data. On In-the-Wild, however, the
+1.53\% (wav2vec~2.0) and 1.69\% (HuBERT) when trained on clean data. On In-the-Wild, however, the
 same models reach 19.2--24.8\% EER, more than ten times higher. Augmentation raises the clean
 evaluation EER by 0.7--1.1 points for every SSL model.
+
+The CNN reaches 6.7\% EER on the ASVspoof evaluation set, four times the SSL error despite a
+development EER of essentially zero. On In-the-Wild it fails completely: 81.8\% EER with an AUC of
+0.12, so its scores are systematically inverted rather than random. Augmentation reduces this to
+37.7\%, and CMN to 22.5\% (clean training) and 26.8\% (augmented), which is in the range of the
+SSL detectors (19.2--24.8\%). CMN with augmentation also gives the best CNN on ASVspoof (3.2\%).
+The CNN results vary much more across seeds than the SSL results (e.g.\ $\pm$5.3 points on
+In-the-Wild), which is why we use five seeds for the CNN.
 
 \input{tables/table1_main}
 
 \subsection{Per-attack analysis}
-\todo{Tablo 3 (A07--A19) ve Şekil 3: evaluate.py çıktısıyla gelecek. Hangi saldırı en zor? A16/A19 (eğitimdeki A04/A06 ile aynı algoritma) kolay mı?}
+Table~\ref{tab:table3_attacks} breaks the evaluation EER down by attack. Most TTS attacks are
+detected almost perfectly by every model. The errors concentrate on the voice conversion attacks
+A17--A19: A17 is by far the hardest case for the clean CNN (44.3\% EER), while all SSL models stay
+below 3.6\% on it; A18 is the hardest attack for the augmented and CMN CNNs (up to 20.7\%); and
+for HuBERT and WavLM the largest errors (up to 6.3\%) also fall on A17--A19. The exception is
+wav2vec~2.0, whose largest error is on the end-to-end TTS attack A10 (3.4--6.1\%). Although A16 and A19 reuse the training algorithms A04 and
+A06, only A16 is consistently easy; A19 remains among the harder attacks for most models.
+Augmentation slightly increases the per-attack EER of the SSL models on most attacks, in line with
+their higher overall EER on clean data, but it reduces the clean CNN's A17 error from 44.3\% to 7.2\%.
+
+\input{tables/table3_attacks}
 
 \subsection{Robustness to codecs and noise}
 Table~\ref{tab:table2_robustness} and Fig.~\ref{fig:robust} show EER under each degradation.
@@ -212,11 +244,19 @@ to 0.1--0.7 points, and the 5\,dB EER is about 5\% for all three models. Fig.~\r
 shows that the gain is concentrated in noise and GSM, while on clean and lightly compressed
 audio the augmented models are slightly worse.
 
+The CNN trained on clean data is the least robust model by a wide margin: its mean $\Delta$EER is
+20.5 points, against 3.6--8.8 for the SSL models, and it degrades even under mild codecs (MP3 at
+32\,kbps: 46.9\%, Opus: 29.7\%). Its error is not monotonic in bitrate (MP3 at 16\,kbps is easier
+than at 32\,kbps), another sign that it relies on brittle cues rather than on what the codec
+removes. CMN alone makes the CNN tolerant to MP3-32 and Opus (8.2--8.3\%), but not to GSM or noise.
+With augmentation, both CNN variants become as stable as the SSL models (mean $\Delta$EER 1.0 and
+0.7 points), and the augmented CNN+CMN has the lowest EER at 20\,dB and 10\,dB SNR among all CNNs.
+
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_robustness.png}
 \caption{EER on the 10k evaluation subset under each degradation, for models trained on clean
-data (left) and with augmentation (right). Shaded bands show the standard deviation over two seeds.}
+data (left) and with augmentation (right). Shaded bands show the standard deviation over seeds.}
 \label{fig:robust}
 \end{figure*}
 
@@ -236,15 +276,63 @@ The learned layer weights favour the lower-middle layers. For wav2vec~2.0 the la
 on layers 2--4 in both settings. For HuBERT and WavLM the peak lies at layers 3--4 when trained on
 clean data and moves up (HuBERT: layer 6; WavLM: layer 5) after augmentation, suggesting that
 the augmented detectors lean on more abstract, noise-invariant representations.
-\todo{K4: katman ağırlığı figürünü (6 panel ya da tek birleşik grafik) ekle}
+Fig.~\ref{fig:layers} shows the weights for all three models.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/layer_weights.png}
+\caption{Learned softmax layer weights of the SSL classifiers (mean $\pm$ std over two seeds). The
+dashed line marks uniform weighting (1/13).}
+\label{fig:layers}
+\end{figure*}
 
 \subsection{Grad-CAM analysis of the CNN}
 % K5
 We compute Grad-CAM on the last residual stage (and, for finer frequency resolution, the third
 stage) of the CNN for the true class of correctly classified utterances, average the maps over
-2{,}000 balanced utterances, and average them over time to obtain a frequency profile.
-\todo{Şekil: ortalama CAM (gerçek / sahte / fark) ve frekans profili. Bulgu: model hangi bantlara bakıyor?}
-\todo{Şekil: aynı seslerin temiz / MP3-16 / GSM / gürültü profilleri. GSM 3.4\,kHz üstünü kesiyor; model oraya bakıyorsa CNN'in GSM'deki kaybını bu açıklar.}
+2{,}000 balanced utterances, and average them over time to obtain a frequency profile. On
+In-the-Wild, where the clean CNN misclassifies most utterances, the profile includes all
+utterances. To test whether the CNN relies on a band-energy cue, we also measure the mean log-Mel
+difference between spoofed and bona fide speech per band, on ASVspoof and on In-the-Wild, and
+compare the Grad-CAM profiles of the CNN and the CNN+CMN.
+\textbf{A level shortcut.} Fig.~\ref{fig:compare}A shows the mean log-Mel difference between
+spoofed and bona fide speech. In the ASVspoof evaluation set, spoofed utterances are louder in
+every band, by 9.4\,dB on average (about 10\,dB below 4\,kHz and 7\,dB above). In In-the-Wild the
+sign is reversed: spoofed utterances are 7.3\,dB quieter on average and 10\,dB quieter above
+4\,kHz. A detector that learns ``more energy means spoof'' therefore works on ASVspoof and is
+inverted on In-the-Wild, which is exactly the behaviour of the clean CNN (AUC 0.12). CMN removes
+each band's mean per utterance and with it this cue.
+
+\textbf{Where the CNN looks.} Fig.~\ref{fig:compare}B compares the frequency profiles of the
+attention maps. On ASVspoof the clean CNN attends to the high bands for spoofed speech (the ratio
+of mean attention above 4\,kHz to that below 1\,kHz is 3.4 for spoofed and 0.4 for bona fide
+speech, with a peak near 6\,kHz), and its profile changes markedly on In-the-Wild. The CNN+CMN
+attends mostly to low and mid frequencies, and its profiles on the two datasets nearly coincide,
+indicating that it uses the same evidence in both domains.
+
+\textbf{Effect of degradations.} For the same 1{,}000 utterances under different degradations
+(Fig.~\ref{fig:cam_conditions}), the clean CNN shifts its attention away from the high bands when
+the input is MP3-compressed (ratio 0.77$\to$0.29) or GSM-coded (0.52), i.e.\ when the cue it relies
+on is removed; this coincides with its large EER increase under these codecs. The augmented CNN
+keeps an almost identical profile across conditions (ratio 0.23--0.29).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/gradcam_compare.png}
+\caption{(A) Mean log-Mel difference between spoofed and bona fide speech (2{,}000 utterances per
+class) on ASVspoof~2019 LA eval and In-the-Wild. (B) Grad-CAM frequency profiles (third residual
+stage, averaged over classes) of the CNN and the CNN+CMN trained on clean data (seed~1).}
+\label{fig:compare}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/gradcam_conditions.png}
+\caption{Grad-CAM frequency profiles of the same correctly classified utterances under different
+degradations, for the CNN trained on clean data (A) and with augmentation (B). Dotted line:
+3.4\,kHz telephone band limit.}
+\label{fig:cam_conditions}
+\end{figure}
 
 % ---------------------------------------------------------------------------- K5
 \section{Discussion}
@@ -269,10 +357,28 @@ wav2vec~2.0 is by far the most noise-sensitive front end, whereas HuBERT and Wav
 half as much. WavLM was pre-trained with simulated noisy and overlapped speech \cite{chen2022wavlm},
 which plausibly explains part of its robustness and its best In-the-Wild EER.
 
-\todo{CNN vs SSL karşılaştırması ve Grad-CAM yorumu}
+\textbf{The spectrogram CNN learned a dataset artefact.} The clean CNN separates ASVspoof
+development data almost perfectly, yet ranks In-the-Wild recordings in reverse. The band-energy
+analysis and Grad-CAM point to the same explanation: in ASVspoof, spoofed speech is systematically
+louder than bona fide speech, and a CNN on unnormalised log-Mel features can exploit this level
+difference instead of synthesis artefacts. This is a dataset bias rather than a property of
+deepfakes, and it reverses in real-world data. Per-utterance mean normalisation is a one-line
+change that removes the shortcut and brings the CNN's In-the-Wild error to the level of the SSL
+models. Frozen SSL front ends appear less exposed to this problem, plausibly because their
+representations are trained to be invariant to recording level and channel.
+
+\textbf{Augmentation and normalisation are complementary.} CMN removes a stationary level cue but
+does not help against noise or GSM; augmentation fixes the channel sensitivity but leaves the clean
+CNN far from the SSL models on In-the-Wild (37.7\%). Only their combination gives a CNN that is
+both accurate on ASVspoof (3.2\%) and stable under degradations, although it still does not beat
+the best SSL model on In-the-Wild.
 
 \textbf{Limitations.} We use base-size SSL models without fine-tuning, a single 4\,s crop per
-utterance, synthetic degradations applied to one 10k subset, and two seeds per configuration.
+utterance, synthetic degradations applied to one 10k subset, and two (SSL) or five (CNN) seeds per
+configuration. The augmentation ranges contain the test conditions, so the robustness of the
+augmented models to codecs or noise types not seen in training is not measured here. Grad-CAM on the residual stages of a ResNet18 has a coarse frequency resolution
+(three to five cells along the Mel axis), so the profiles indicate broad regions rather than
+individual bands, and we computed them for one seed per configuration.
 Results on other generators, languages and real transmission channels may differ.
 
 % ---------------------------------------------------------------------------- K5
@@ -281,9 +387,13 @@ We compared a spectrogram CNN and three frozen self-supervised front ends for au
 detection under unseen attacks, codecs, noise and real-world recordings. Detectors that are
 almost perfect on ASVspoof~2019 LA degrade sharply under noise and on In-the-Wild data.
 Codec/noise augmentation is an effective and cheap remedy for channel effects, at a small cost
-on clean speech, but it does not solve real-world generalization. \todo{CNN + Grad-CAM sonucu}
-Future work includes fine-tuning the SSL models, mixing clean and augmented training data, and
-testing on real compressed and transmitted recordings.
+on clean speech, but it does not solve real-world generalization. A spectrogram CNN trained on
+ASVspoof can learn a loudness shortcut that inverts on real-world data; per-utterance mean
+normalisation removes it and, together with augmentation, yields a CNN that is competitive in
+robustness with the SSL detectors.
+Future work includes fine-tuning the SSL models, mixing clean and augmented training data,
+checking other benchmarks for similar level biases, and testing on real compressed and transmitted
+recordings.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\caption{EER (\%) on the 10k evaluation subset under each condition and mean $\Delta$EER over the seven degraded conditions (mean over seeds; the last column gives the largest standard deviation over seeds in the row).}
+\label{tab:table2_robustness}
+\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+Model & Train & Clean & MP3-16 & MP3-32 & Opus-12 & GSM & N-20dB & N-10dB & N-5dB & mean $\Delta$EER & max std \\
+\midrule
+CNN & Clean & 6.57 & 17.13 & 46.94 & 29.65 & 15.91 & 18.91 & 26.75 & 34.14 & +20.49 & 11.19 \\
+CNN & Aug & 4.51 & 5.89 & 4.58 & 5.06 & 6.03 & 4.31 & 5.59 & 7.14 & +1.00 & 2.09 \\
+CNN+CMN & Clean & 7.16 & 22.45 & 8.20 & 8.26 & 21.97 & 16.68 & 32.32 & 40.03 & +14.26 & 13.07 \\
+CNN+CMN & Aug & 3.10 & 3.99 & 3.23 & 3.78 & 4.54 & 2.82 & 3.64 & 4.74 & +0.72 & 0.47 \\
+Wav2Vec 2.0 & Clean & 1.62 & 2.73 & 2.33 & 2.69 & 4.57 & 7.78 & 20.34 & 32.50 & +8.80 & 1.76 \\
+Wav2Vec 2.0 & Aug & 2.90 & 3.16 & 2.69 & 2.49 & 3.61 & 2.75 & 2.99 & 4.94 & +0.33 & 0.16 \\
+HuBERT & Clean & 2.04 & 3.52 & 2.24 & 2.76 & 4.44 & 3.58 & 9.14 & 13.92 & +3.62 & 0.29 \\
+HuBERT & Aug & 2.95 & 3.05 & 2.65 & 3.17 & 3.18 & 1.65 & 2.82 & 5.08 & +0.14 & 0.20 \\
+WavLM & Clean & 1.65 & 4.30 & 2.18 & 2.15 & 5.55 & 4.19 & 9.33 & 14.08 & +4.32 & 0.52 \\
+WavLM & Aug & 2.38 & 2.63 & 2.36 & 2.33 & 3.02 & 2.38 & 3.17 & 5.46 & +0.67 & 0.32 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

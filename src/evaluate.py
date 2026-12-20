@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import time
 from pathlib import Path
 
 import numpy as np
@@ -181,24 +182,94 @@ def add_delta_eer(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- #
-def evaluate(ckpt, feat_dir, sets=("dev", "eval", "itw", "deg"), out_dir="results", deg_root=None,
-             scores_dir=None, batch_size=256, num_workers=2, limit=None, device=None) -> pd.DataFrame:
+@torch.no_grad()
+def score_dataset_multi(models: dict, ds, device, featurizer=None, batch_size=256, num_workers=2) -> dict:
+    """Veriyi BİR KEZ okuyup her modelden geçirir: {ad: DataFrame(utt_id, label, attack, score)}.
+    Disk okuması (özellikle K2'nin ham bozuk sesleri) modeller arasında paylaşılır."""
+    loader = DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=num_workers,
+                        pin_memory=device.type == "cuda")
+    utts, labels, attacks = [], [], []
+    scores = {k: [] for k in models}
+    for b in loader:
+        x = b["feat"].to(device, non_blocking=True) if "feat" in b else \
+            featurizer(b["wave"].to(device, non_blocking=True))
+        with torch.autocast("cuda", dtype=torch.float16, enabled=device.type == "cuda"):
+            for k, m in models.items():
+                lg = m(x).float()
+                scores[k].append((lg[:, 1] - lg[:, 0]).cpu().numpy())
+        labels.append(torch.as_tensor(b["label"]).numpy())
+        attacks += list(b["attack"])
+        utts += list(b["utt_id"])
+    lab = np.concatenate(labels).astype(int)
+    return {k: pd.DataFrame({"utt_id": utts, "label": lab, "attack": attacks, "score": np.concatenate(v)})
+            for k, v in scores.items()}
+
+
+def evaluate_many(ckpts, feat_dir, sets=("dev", "eval", "itw", "deg"), out_dir="results", deg_root=None,
+                  scores_dir=None, batch_size=256, num_workers=2, limit=None, device=None,
+                  skip_existing=False, max_minutes=None) -> dict:
+    """Aynı öznitelik türündeki (hepsi Log-Mel CNN ya da hepsi aynı SSL modeli) checkpoint'leri birlikte
+    değerlendirir: her set bir kez okunur. Sonuç her checkpoint için ayrı CSV (evaluate() ile aynı format).
+    Her set bittiğinde CSV'ler güncellenir (iş yarıda kesilirse bitenler kaybolmaz).
+    max_minutes: bu süre aşılınca kalan setlere başlanmaz (biten setlerle kaydedilir).
+    Döner: {ckpt_adı: DataFrame}."""
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     feat_dir = Path(feat_dir)
-    model, cfg = load_checkpoint(ckpt, device)
-    meta = experiment_meta(cfg)
-    raw_ok = is_cnn(meta)                     # ham sesten Log-Mel yalnız CNN için anlamlı
+    models, metas, names = {}, {}, {}
+    for ck in ckpts:
+        model, cfg = load_checkpoint(ck, device)
+        meta = experiment_meta(cfg)
+        key = f"{meta['exp_id']}_seed{meta['seed']}"
+        out = Path(out_dir) / f"{key}.csv" if out_dir else None
+        if skip_existing and out is not None and out.exists():
+            print(f"[{key}] zaten var, atlandı: {out}", flush=True)
+            continue
+        if key in models:
+            print(f"UYARI: {key} iki kez verildi ({ck}); ilki kullanılıyor", flush=True)
+            continue
+        models[key], metas[key], names[key] = model, meta, Path(ck).name
+    if not models:
+        return {}
+    feats = {m["feature_name"] for m in metas.values()}
+    if len(feats) > 1:
+        raise ValueError(f"Birlikte değerlendirilen checkpoint'ler aynı özniteliği kullanmalı, gelen: {feats}")
+    feature_name = feats.pop()
+    raw_ok = feature_name == "logmel"
     featurizer = LogMel().to(device) if raw_ok else None
-
-    deg_sets = available_deg_sets(feat_dir, meta["feature_name"], raw_ok, deg_root) if "deg" in sets else []
+    deg_sets = available_deg_sets(feat_dir, feature_name, raw_ok, deg_root) if "deg" in sets else []
     todo = expand_sets(list(sets), deg_sets)
-    print(f"[{meta['exp_id']} seed={meta['seed']}] model={meta['model']} train={meta['train_data']} "
-          f"setler: {' '.join(todo)}", flush=True)
+    print(f"{len(models)} checkpoint birlikte ({feature_name}): {' '.join(models)}", flush=True)
+    print(f"setler: {' '.join(todo)}", flush=True)
 
-    threshold, rows = None, []
+    thresholds = {k: None for k in models}
+    rows = {k: [] for k in models}
+    t_start = time.time()
+
+    def write_all(final=False):
+        res = {}
+        for k in models:
+            if not rows[k]:
+                continue
+            df = add_delta_eer(pd.DataFrame(rows[k]))
+            df["ckpt"] = names[k]
+            df["date"] = dt.date.today().isoformat()
+            df = df[COLUMNS]
+            if out_dir:
+                out = Path(out_dir) / f"{k}.csv"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                df.to_csv(out, index=False, float_format="%.6g")
+                if final:
+                    print("Kaydedildi:", out, flush=True)
+            res[names[k]] = df
+        return res
+
     for name in todo:
+        if max_minutes is not None and any(rows.values()) and (time.time() - t_start) / 60 > max_minutes:
+            print(f"  SÜRE SINIRI ({max_minutes} dk) aşıldı: {name} ve sonrası atlandı", flush=True)
+            break
+        t0 = time.time()
         try:
-            ds, raw = make_dataset(name, feat_dir, meta["feature_name"], raw_ok, deg_root)
+            ds, raw = make_dataset(name, feat_dir, feature_name, raw_ok, deg_root)
         except FileNotFoundError as e:
             print(f"  UYARI: {name} atlandı -> {e}", flush=True)
             continue
@@ -206,37 +277,47 @@ def evaluate(ckpt, feat_dir, sets=("dev", "eval", "itw", "deg"), out_dir="result
             idx = np.random.default_rng(0).permutation(len(ds))[:limit]
             ds = Subset(ds, idx)
         bs = min(batch_size, 64) if raw else batch_size
-        sc = score_dataset(model, ds, device, featurizer, bs, num_workers)
-        if scores_dir:
-            p = Path(scores_dir) / f"{meta['exp_id']}_seed{meta['seed']}_{name}.csv"
-            p.parent.mkdir(parents=True, exist_ok=True)
-            sc.to_csv(p, index=False)
-        if name == "dev":
-            threshold = eer_and_threshold(sc["label"], sc["score"])[1]
-        r = rows_for_set(name, sc, threshold, meta)
-        rows += r
-        print(f"  {name:12s} n={r[0]['n']:6d}  EER={r[0]['eer_pct']:6.2f}%  AUC={r[0]['auc']:.4f}  "
-              f"F1={r[0]['f1_macro']:.4f}" + (f"  (eşik {threshold:.4f})" if name == "dev" else ""), flush=True)
+        scs = score_dataset_multi(models, ds, device, featurizer, bs, num_workers)
+        for k, sc in scs.items():
+            if scores_dir:
+                p = Path(scores_dir) / f"{k}_{name}.csv"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                sc.to_csv(p, index=False)
+            if name == "dev":
+                thresholds[k] = eer_and_threshold(sc["label"], sc["score"])[1]
+            rows[k] += rows_for_set(name, sc, thresholds[k], metas[k])
+        eers = " ".join(f"{rows[k][_first_row(rows[k], name)]['eer_pct']:.2f}" for k in models)
+        print(f"  {name:12s} n={len(ds):6d}  ({time.time() - t0:5.0f} sn)  EER%: {eers}", flush=True)
+        write_all()
 
-    if threshold is None:
-        print("UYARI: dev değerlendirilmedi, F1 boş (NaN). F1 için --sets'e dev ekleyin.", flush=True)
-    if not rows:
+    for k in models:
+        if thresholds[k] is None:
+            print(f"UYARI [{k}]: dev değerlendirilmedi, F1 boş (NaN).", flush=True)
+    if not any(rows.values()):
         raise RuntimeError("Hiçbir set değerlendirilemedi; --feat-dir yolunu kontrol edin")
-    df = add_delta_eer(pd.DataFrame(rows))
-    df["ckpt"] = Path(ckpt).name
-    df["date"] = dt.date.today().isoformat()
-    df = df[COLUMNS]
-    if out_dir:
-        out = Path(out_dir) / f"{meta['exp_id']}_seed{meta['seed']}.csv"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(out, index=False, float_format="%.6g")
-        print("Kaydedildi:", out, flush=True)
-    return df
+    return write_all(final=True)
+
+
+def _first_row(rows: list, set_name: str) -> int:
+    """rows içinde set_name'in 'all' satırının indeksi (yazdırma için)."""
+    for i in range(len(rows) - 1, -1, -1):
+        if rows[i]["set"] == set_name and rows[i]["attack"] == "all":
+            return i
+    return -1
+
+
+def evaluate(ckpt, feat_dir, sets=("dev", "eval", "itw", "deg"), out_dir="results", deg_root=None,
+             scores_dir=None, batch_size=256, num_workers=2, limit=None, device=None) -> pd.DataFrame:
+    """Tek checkpoint (geriye uyumlu arayüz)."""
+    res = evaluate_many([ckpt], feat_dir, sets, out_dir, deg_root, scores_dir, batch_size, num_workers,
+                        limit, device)
+    return next(iter(res.values()))
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--ckpt", required=True)
+    ap.add_argument("--ckpt", required=True, nargs="+",
+                    help="bir ya da daha çok checkpoint (aynı öznitelik türü); veri bir kez okunur")
     ap.add_argument("--feat-dir", required=True,
                     help="CNN: Log-Mel önbelleği, SSL: embedding klasörü (<set>_<ad>.npy + <set>_index.csv)")
     ap.add_argument("--sets", nargs="+", default=["dev", "eval", "itw", "deg"])
@@ -246,9 +327,12 @@ def main(argv=None) -> int:
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--num-workers", type=int, default=2)
     ap.add_argument("--limit", type=int, default=None, help="hata ayıklama: set başına örnek sayısı")
+    ap.add_argument("--skip-existing", action="store_true", help="out-dir'de CSV'si olanları atla")
+    ap.add_argument("--max-minutes", type=float, default=None, help="bu süre aşılınca kalan setlere başlama")
     a = ap.parse_args(argv)
-    evaluate(a.ckpt, a.feat_dir, a.sets, a.out_dir, a.deg_root, a.scores_dir,
-             a.batch_size, a.num_workers, a.limit)
+    evaluate_many(a.ckpt, a.feat_dir, a.sets, a.out_dir, a.deg_root, a.scores_dir,
+                  a.batch_size, a.num_workers, a.limit, skip_existing=a.skip_existing,
+                  max_minutes=a.max_minutes)
     return 0
 
 
