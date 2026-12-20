@@ -30,19 +30,19 @@
 {\LARGE\bfseries Robustness of Audio Deepfake Detectors to Unseen Generators, Codecs and Noise:\\[4pt]
 A Comparison of Spectrogram CNNs and Self-Supervised Front Ends\par}
 \vspace{2cm}
-\begin{tabular}{lll}
+\begin{tabular}{llll}
 \toprule
-Role & Responsibility & Member \\
+Role & Responsibility & Member & Student No. \\
 \midrule
-K1 & Data and infrastructure & Fatma \todo{soyadı, no} \\
-K2 & Degradations and augmentation & Elif \todo{soyadı, no} \\
-K3 & CNN pipeline & Ahsen \todo{soyadı, no} \\
-K4 & Self-supervised (SSL) pipeline & R\"{u}veyda Talu \todo{no} \\
-K5 & Evaluation, interpretability, paper editing & Irmak Cemre Ayhan (220401032) \\
+K1 & Data and infrastructure & Fatma Y\i ld\i z & 220401086 \\
+K2 & Degradations and augmentation & Dilan Elif Ba\c{s}bo\u{g}a & 220401033 \\
+K3 & CNN pipeline & Ahsen Ke\c{c}eci & 220401058 \\
+K4 & Self-supervised (SSL) pipeline & R\"{u}veyda Talu & 220401008 \\
+K5 & Evaluation, interpretability, paper editing & Irmak Cemre Ayhan & 220401032 \\
 \bottomrule
 \end{tabular}
 \vfill
-{Instructor: \todo{öğretim üyesi}\par}
+{Instructor: Assoc.\ Prof.\ Dr.\ Mansur Alp To\c{c}o\u{g}lu\par}
 \vspace{0.4cm}
 {December 2026\par}
 \vspace{0.4cm}
@@ -512,19 +512,19 @@ recordings.
 % ---------------------------------------------------------------------------- 10
 \section{Team Contributions}
 \begin{description}
-\item[K1 --- Data and infrastructure (Fatma).] Repository, folder structure and branch protection;
+\item[K1 --- Data and infrastructure (Fatma Y\i ld\i z).] Repository, folder structure and branch protection;
       ASVspoof~2019 LA and In-the-Wild loaders, \texttt{protocols.csv}, the shared dataset class
       (4\,s fixing, labels, balanced sampling); log-Mel cache shared as a Kaggle dataset.
-\item[K2 --- Degradations and augmentation (Elif).] Codec (MP3, Opus, GSM) and SNR-based noise
+\item[K2 --- Degradations and augmentation (Dilan Elif Ba\c{s}bo\u{g}a).] Codec (MP3, Opus, GSM) and SNR-based noise
       functions; the 10k degraded test sets in eight conditions; the augmented training set; the
       degradation spectrogram figure.
-\item[K3 --- CNN pipeline (Ahsen).] Log-Mel extraction, ResNet18 adaptation, the shared training loop,
+\item[K3 --- CNN pipeline (Ahsen Ke\c{c}eci).] Log-Mel extraction, ResNet18 adaptation, the shared training loop,
       CNN and CNN+CMN models trained on clean and augmented data with five seeds; the loudness-shortcut
       hypothesis.
-\item[K4 --- SSL pipeline (R\"{u}veyda).] Embedding extraction for wav2vec~2.0, HuBERT and WavLM
+\item[K4 --- SSL pipeline (R\"{u}veyda Talu).] Embedding extraction for wav2vec~2.0, HuBERT and WavLM
       (clean, augmented and degraded sets, In-the-Wild); the layer-weighted classifier head; training
       of 12 SSL models; layer-weight analysis.
-\item[K5 --- Evaluation, interpretability and editing (Irmak).] Metric functions and their tests; the
+\item[K5 --- Evaluation, interpretability and editing (Irmak Cemre Ayhan).] Metric functions and their tests; the
       common results format; the batched evaluation pipeline (all 32 models, per-attack EER, F1,
       $\Delta$EER); automatic tables and figures; Grad-CAM and band-energy analysis; cross-checking of
       results; paper and report editing.
