@@ -211,6 +211,57 @@ def test_gradcam_runs():
         assert (d / "fig" / "gradcam_cnn_clean_seed1_profiles.csv").exists()
 
 
+def test_evaluate_many_matches_single():
+    """Birlikte değerlendirme (veri bir kez okunur) = tek tek değerlendirme; skip_existing çalışır."""
+    if not _have_torch():
+        print("   (torch yok, atlandı)")
+        return
+    import soundfile as sf
+    import torch
+    from src.evaluate import evaluate, evaluate_many
+    from src.models.resnet import build_resnet18
+    torch.manual_seed(0)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        d = Path(d)
+        cache, deg = d / "logmel", d / "deg"
+        cache.mkdir(); deg.mkdir()
+        for sname in ["dev", "eval"]:
+            _fake_cache(cache, sname, "logmel", (80, 401), n=16)
+        rows, rng = [], np.random.default_rng(0)
+        for cond in ["clean", "gsm"]:
+            (deg / cond).mkdir()
+            for i in range(8):
+                lab = 1 if i < 3 else 0
+                rel = f"{cond}/u{i}.wav"
+                sf.write(deg / rel, (0.1 * rng.normal(size=20000)).astype(np.float32), 16000)
+                rows.append({"utt_id": f"u{i}", "path": "/yok/" + rel, "label": lab,
+                             "attack": "bonafide" if lab else ("A07", "A10")[i % 2], "split": "eval",
+                             "speaker": "s", "dataset": "asvspoof2019_la", "relpath": rel,
+                             "condition": cond, "detail": cond})
+        pd.DataFrame(rows).to_csv(deg / "degraded_index.csv", index=False)
+        cks = []
+        for exp, cmn, seed in [("cnn_clean", False, 1), ("cnn_cmn_clean", True, 3)]:
+            cfg = {"exp_id": exp, "seed": seed, "data": {"train_split": "train"},
+                   "model": {"name": "resnet18", "pretrained": False, "cmn": cmn}}
+            torch.save({"model": build_resnet18(pretrained=False, cmn=cmn).state_dict(), "cfg": cfg},
+                       d / f"{exp}_seed{seed}.pt")
+            cks.append(d / f"{exp}_seed{seed}.pt")
+        many = evaluate_many(cks, cache, deg_root=deg, out_dir=d / "many", num_workers=0, device="cpu")
+        assert set(many) == {"cnn_clean_seed1.pt", "cnn_cmn_clean_seed3.pt"}
+        for ck in cks:
+            one = evaluate(ck, cache, deg_root=deg, out_dir=d / "one", num_workers=0, device="cpu")
+            a = many[ck.name].drop(columns="date").reset_index(drop=True)
+            b = one.drop(columns="date").reset_index(drop=True)
+            pd.testing.assert_frame_equal(a, b)
+        assert evaluate_many(cks, cache, deg_root=deg, out_dir=d / "many", num_workers=0, device="cpu",
+                             skip_existing=True) == {}
+        # süre sınırı: 0 dakika -> ilk setten önce durur; bir set sonra durursa o set kaydedilmiş olur
+        part = evaluate_many(cks[:1], cache, sets=["dev", "eval", "deg"], deg_root=deg, out_dir=d / "part",
+                             num_workers=0, device="cpu", max_minutes=0.0)
+        df = next(iter(part.values()))
+        assert set(df["set"]) == {"dev"} and (d / "part" / "cnn_clean_seed1.csv").exists()
+
+
 def test_cnn_cmn_meta_and_eval():
     """CMN'li CNN: ayrı model adı (cnn_cmn), deg_* yine ham sesten Log-Mel ile değerlendirilir."""
     if not _have_torch():

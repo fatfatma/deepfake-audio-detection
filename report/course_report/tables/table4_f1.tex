@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\caption{Macro-F1 at the EER threshold of the development set (mean $\pm$ std over seeds).}
+\label{tab:table4_f1}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccc}
+\toprule
+Model & Training & eval F1 & itw F1 & Noise 5dB F1 \\
+\midrule
+CNN (ResNet18) & Clean & 0.758 $\pm$ 0.061 & 0.256 $\pm$ 0.013 & 0.459 $\pm$ 0.218 \\
+CNN (ResNet18) & Aug & 0.788 $\pm$ 0.013 & 0.513 $\pm$ 0.119 & 0.875 $\pm$ 0.025 \\
+CNN + CMN & Clean & 0.738 $\pm$ 0.014 & 0.719 $\pm$ 0.074 & 0.314 $\pm$ 0.128 \\
+CNN + CMN & Aug & 0.836 $\pm$ 0.015 & 0.631 $\pm$ 0.085 & 0.909 $\pm$ 0.013 \\
+Wav2Vec 2.0 & Clean & 0.885 $\pm$ 0.002 & 0.490 $\pm$ 0.006 & 0.607 $\pm$ 0.021 \\
+Wav2Vec 2.0 & Aug & 0.860 $\pm$ 0.008 & 0.375 $\pm$ 0.002 & 0.922 $\pm$ 0.005 \\
+HuBERT & Clean & 0.856 $\pm$ 0.005 & 0.637 $\pm$ 0.030 & 0.779 $\pm$ 0.008 \\
+HuBERT & Aug & 0.874 $\pm$ 0.007 & 0.467 $\pm$ 0.010 & 0.886 $\pm$ 0.010 \\
+WavLM & Clean & 0.893 $\pm$ 0.005 & 0.537 $\pm$ 0.022 & 0.748 $\pm$ 0.055 \\
+WavLM & Aug & 0.859 $\pm$ 0.018 & 0.542 $\pm$ 0.064 & 0.910 $\pm$ 0.016 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
